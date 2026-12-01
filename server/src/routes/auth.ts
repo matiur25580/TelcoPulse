@@ -90,12 +90,13 @@ authRouter.post("/login", asyncHandler(async (request, response) => {
   }
   user.lastLoginAt = new Date();
   await user.save();
+  const organization = await Organization.findById(user.organizationId).select("name slug");
   response.json({
     accessToken: issueAccessToken(user),
     tokenType: "Bearer",
     expiresIn: 28800,
     user: { id: user._id, name: user.name, email: user.email, role: user.role },
-    organization: { id: user.organizationId }
+    organization: { id: user.organizationId, name: organization?.name, slug: organization?.slug }
   });
 }));
 
