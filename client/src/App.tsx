@@ -6,6 +6,13 @@ type User = { id: string; name: string; email: string; role: string };
 type Organization = { id: string; name: string; slug?: string };
 type Asset = { _id: string; assetTag: string; name: string; type: string; status: string; criticality: string; site?: string };
 type Incident = { _id: string; incidentNumber: string; title: string; severity: string; status: string; resolutionDueAt: string };
+type Technician = { _id: string; name: string; email: string; role: string };
+type WorkOrder = {
+  _id: string; workOrderNumber: string; title: string; status: string; priority: string;
+  scheduledFor?: string; scheduledEndAt?: string; durationMinutes?: number;
+  assetId?: { name: string; assetTag: string; site?: string };
+  assignedTo?: { _id: string; name: string; email: string };
+};
 type Summary = { metrics: { assetCount: number; activeIncidents: number; criticalIncidents: number; openWorkOrders: number } };
 
 async function api<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
@@ -22,6 +29,14 @@ async function api<T>(path: string, token?: string, init: RequestInit = {}): Pro
   return body as T;
 }
 
+function dispatchWindow() {
+  const from = new Date();
+  from.setHours(0, 0, 0, 0);
+  const to = new Date(from);
+  to.setDate(to.getDate() + 7);
+  return { from: from.toISOString(), to: to.toISOString() };
+}
+
 export default function App() {
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -32,18 +47,31 @@ export default function App() {
   const [summary, setSummary] = useState<Summary["metrics"] | null>(null);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [technicians, setTechnicians] = useState<Technician[]>([]);
+  const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
+  const [dispatchItems, setDispatchItems] = useState<WorkOrder[]>([]);
   const [assetForm, setAssetForm] = useState({ assetTag: "", name: "", type: "tower", site: "" });
   const [incidentForm, setIncidentForm] = useState({ title: "", description: "", severity: "P2" });
+  const [workOrderForm, setWorkOrderForm] = useState({
+    title: "", description: "", priority: "normal", assetId: "", assignedTo: "", scheduledFor: "", durationMinutes: "60"
+  });
 
   async function refresh(accessToken: string) {
-    const [summaryResult, assetResult, incidentResult] = await Promise.all([
+    const range = dispatchWindow();
+    const [summaryResult, assetResult, incidentResult, workOrderResult, technicianResult, dispatchResult] = await Promise.all([
       api<Summary>("/dashboard/summary", accessToken),
-      api<{ items: Asset[] }>("/assets?pageSize=6", accessToken),
-      api<{ items: Incident[] }>("/incidents?pageSize=6", accessToken)
+      api<{ items: Asset[] }>("/assets?pageSize=20", accessToken),
+      api<{ items: Incident[] }>("/incidents?pageSize=6", accessToken),
+      api<{ items: WorkOrder[] }>("/work-orders?pageSize=8", accessToken),
+      api<{ items: Technician[] }>("/work-orders/technicians", accessToken),
+      api<{ items: WorkOrder[] }>(`/work-orders/dispatch-board?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`, accessToken)
     ]);
     setSummary(summaryResult.metrics);
     setAssets(assetResult.items);
     setIncidents(incidentResult.items);
+    setWorkOrders(workOrderResult.items);
+    setTechnicians(technicianResult.items);
+    setDispatchItems(dispatchResult.items);
   }
 
   useEffect(() => {
@@ -103,6 +131,34 @@ export default function App() {
     }
   }
 
+  async function createWorkOrder(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    setBusy(true);
+    setError("");
+    try {
+      const payload: Record<string, unknown> = {
+        title: workOrderForm.title,
+        description: workOrderForm.description,
+        priority: workOrderForm.priority,
+        assetId: workOrderForm.assetId,
+        durationMinutes: Number(workOrderForm.durationMinutes)
+      };
+      if (workOrderForm.assignedTo) payload.assignedTo = workOrderForm.assignedTo;
+      if (workOrderForm.scheduledFor) {
+        if (!workOrderForm.assignedTo) throw new Error("Choose a technician before setting a schedule");
+        payload.scheduledFor = new Date(workOrderForm.scheduledFor).toISOString();
+      }
+      await api("/work-orders", token, { method: "POST", body: JSON.stringify(payload) });
+      setWorkOrderForm({ title: "", description: "", priority: "normal", assetId: "", assignedTo: "", scheduledFor: "", durationMinutes: "60" });
+      await refresh(token);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not create work order");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!token) {
     return (
       <main className="auth-shell">
@@ -153,11 +209,20 @@ export default function App() {
         </section>
         <section className="operations-grid">
           <article className="panel"><div className="panel-heading"><div><p className="eyebrow">INFRASTRUCTURE</p><h2>Network assets</h2></div><span>{assets.length} recent</span></div>
-            {assets.length ? <div className="data-list">{assets.map(asset => <div className="data-row" key={asset._id}><div className="asset-icon">⌁</div><div className="data-main"><strong>{asset.name}</strong><small>{asset.assetTag} · {asset.type} {asset.site ? `· ${asset.site}` : ""}</small></div><span className={`state state-${asset.status}`}>{asset.status}</span></div>)}</div> : <p className="empty">No assets registered yet. Add your first network asset below.</p>}
+            {assets.length ? <div className="data-list">{assets.slice(0, 6).map(asset => <div className="data-row" key={asset._id}><div className="asset-icon">⌁</div><div className="data-main"><strong>{asset.name}</strong><small>{asset.assetTag} · {asset.type} {asset.site ? `· ${asset.site}` : ""}</small></div><span className={`state state-${asset.status}`}>{asset.status}</span></div>)}</div> : <p className="empty">No assets registered yet. Add your first network asset below.</p>}
           </article>
           <article className="panel"><div className="panel-heading"><div><p className="eyebrow">SERVICE ASSURANCE</p><h2>Recent incidents</h2></div><span>{incidents.length} recent</span></div>
             {incidents.length ? <div className="data-list">{incidents.map(incident => <div className="data-row" key={incident._id}><div className={`priority priority-${incident.severity.toLowerCase()}`}>{incident.severity}</div><div className="data-main"><strong>{incident.title}</strong><small>{incident.incidentNumber} · Due {new Date(incident.resolutionDueAt).toLocaleString()}</small></div><span className="state">{incident.status}</span></div>)}</div> : <p className="empty">No incidents logged. Create an incident when service is affected.</p>}
           </article>
+        </section>
+        <section className="dispatch-section">
+          <div className="panel-heading"><div><p className="eyebrow">FIELD OPERATIONS</p><h2>Technician dispatch · next 7 days</h2></div><span>{dispatchItems.length} scheduled</span></div>
+          {dispatchItems.length ? <div className="dispatch-grid">{dispatchItems.map(item => <article className="dispatch-card" key={item._id}>
+            <div className="dispatch-card-top"><span className={`state state-${item.status}`}>{item.status.replace("_", " ")}</span><span className={`priority priority-${item.priority === "urgent" ? "p1" : item.priority === "high" ? "p2" : "p3"}`}>{item.priority}</span></div>
+            <strong>{item.title}</strong><small>{item.workOrderNumber} · {item.assetId?.assetTag ?? "Asset"}</small>
+            <p>{item.assignedTo?.name ?? "Unassigned"} · {item.scheduledFor ? new Date(item.scheduledFor).toLocaleString() : "Not scheduled"}</p>
+            <small>{item.durationMinutes ?? 60} minute window · ends {item.scheduledEndAt ? new Date(item.scheduledEndAt).toLocaleTimeString() : "—"}</small>
+          </article>)}</div> : <p className="empty panel">No technician assignments scheduled in the next seven days.</p>}
         </section>
         <section className="form-grid">
           <form className="panel form-panel" onSubmit={createAsset}><p className="eyebrow">INVENTORY MANAGEMENT</p><h2>Register a network asset</h2>
@@ -172,6 +237,19 @@ export default function App() {
             <label>Severity<select value={incidentForm.severity} onChange={e => setIncidentForm({ ...incidentForm, severity: e.target.value })}><option value="P1">P1 · Critical</option><option value="P2">P2 · High</option><option value="P3">P3 · Medium</option><option value="P4">P4 · Low</option></select></label>
             <button disabled={busy}>Create incident</button>
           </form>
+          <form className="panel form-panel work-order-form" onSubmit={createWorkOrder}><p className="eyebrow">TECHNICIAN DISPATCH</p><h2>Create and schedule field work</h2>
+            <label>Work order title<input value={workOrderForm.title} onChange={e => setWorkOrderForm({ ...workOrderForm, title: e.target.value })} required minLength={4} placeholder="Inspect tower power subsystem" /></label>
+            <label>Network asset<select value={workOrderForm.assetId} onChange={e => setWorkOrderForm({ ...workOrderForm, assetId: e.target.value })} required><option value="">Choose an asset</option>{assets.map(asset => <option key={asset._id} value={asset._id}>{asset.assetTag} · {asset.name}</option>)}</select></label>
+            <label>Technician<select value={workOrderForm.assignedTo} onChange={e => setWorkOrderForm({ ...workOrderForm, assignedTo: e.target.value })}><option value="">Leave in queue</option>{technicians.map(technician => <option key={technician._id} value={technician._id}>{technician.name} · {technician.role}</option>)}</select></label>
+            <div className="inline-fields"><label>Start time<input type="datetime-local" value={workOrderForm.scheduledFor} onChange={e => setWorkOrderForm({ ...workOrderForm, scheduledFor: e.target.value })} /></label><label>Duration<select value={workOrderForm.durationMinutes} onChange={e => setWorkOrderForm({ ...workOrderForm, durationMinutes: e.target.value })}><option value="30">30 minutes</option><option value="60">1 hour</option><option value="90">90 minutes</option><option value="120">2 hours</option><option value="240">4 hours</option><option value="480">8 hours</option></select></label></div>
+            <label>Priority<select value={workOrderForm.priority} onChange={e => setWorkOrderForm({ ...workOrderForm, priority: e.target.value })}><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
+            <label>Work description<textarea value={workOrderForm.description} onChange={e => setWorkOrderForm({ ...workOrderForm, description: e.target.value })} placeholder="Inspection or repair details…" /></label>
+            <button disabled={busy || assets.length === 0}>Create work order</button>
+            {assets.length === 0 && <p className="empty">Register a network asset before creating a work order.</p>}
+          </form>
+        </section>
+        <section className="panel recent-work-orders"><div className="panel-heading"><div><p className="eyebrow">MAINTENANCE QUEUE</p><h2>Recent work orders</h2></div><span>{workOrders.length} recent</span></div>
+          {workOrders.length ? <div className="data-list">{workOrders.map(item => <div className="data-row" key={item._id}><div className="asset-icon">WO</div><div className="data-main"><strong>{item.title}</strong><small>{item.workOrderNumber} · {item.assetId?.assetTag ?? "Asset"} · {item.assignedTo?.name ?? "Unassigned"}</small></div><span className="state">{item.status.replace("_", " ")}</span></div>)}</div> : <p className="empty">No work orders have been created.</p>}
         </section>
         <footer className="workspace-footer">TelcoPulse · Operational visibility for resilient networks</footer>
       </section>

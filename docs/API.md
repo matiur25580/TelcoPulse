@@ -72,7 +72,9 @@ Example asset:
 | PATCH | `/incidents/:id/status` | Move through the validated lifecycle |
 | PATCH | `/incidents/:id/assign` | Assign to an active organization member |
 
-The SLA overview evaluates each active incident against its response and resolution deadlines. Each target is classified as `on_track`, `at_risk` (within the 30-minute warning window), or `breached`; acknowledged/resolved timestamps are used to determine whether completed targets were met. The response includes tenant-scoped counts, per-incident state, remaining minutes or breach duration, and an evaluation timestamp. This endpoint is a read-time evaluation; it does not claim to send notifications or run a background scheduler.\n\nInitial severity-based SLA defaults:
+The SLA overview evaluates each active incident against its response and resolution deadlines. Each target is classified as `on_track`, `at_risk` (within the 30-minute warning window), or `breached`; acknowledged/resolved timestamps are used to determine whether completed targets were met. The response includes tenant-scoped counts, per-incident state, remaining minutes or breach duration, and an evaluation timestamp. This endpoint is a read-time evaluation; it does not claim to send notifications or run a background scheduler.
+
+Initial severity-based SLA defaults:
 
 | Severity | Response target | Resolution target |
 |---|---:|---:|
@@ -83,15 +85,30 @@ The SLA overview evaluates each active incident against its response and resolut
 
 Allowed incident transitions are explicit: open → investigating → monitoring → resolved → closed, with a controlled return from resolved/monitoring to investigating where remediation needs to resume. Closed incidents are terminal.
 
-## Work orders
+## Work orders and technician dispatch
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/work-orders?page=1&pageSize=20` | Tenant-scoped work queue |
-| POST | `/work-orders` | Create a work order against an in-tenant asset |
+| GET | `/work-orders?page=1&pageSize=20` | Tenant-scoped, paginated work queue |
+| GET | `/work-orders/technicians` | Active owner/admin/operator members eligible for dispatch |
+| GET | `/work-orders/dispatch-board?from=2026-12-02T00:00:00.000Z&to=2026-12-09T00:00:00.000Z` | Scheduled work orders in a date range (maximum 14 days) |
+| POST | `/work-orders` | Create a work order against an in-tenant asset; optionally assign and schedule it |
+| PATCH | `/work-orders/:id/schedule` | Assign/reschedule a work order with overlap validation |
 | PATCH | `/work-orders/:id/status` | Update its validated lifecycle |
 
-Work order statuses: queued, assigned, in_progress, completed, cancelled. Asset, incident, and assignee references are checked against the authenticated organization before creation.
+Work order statuses: queued, assigned, in_progress, completed, cancelled. Asset, incident, and assignee references are checked against the authenticated organization before creation or scheduling. Scheduled assignments store a start, end, and duration (15–480 minutes; default 60). A technician cannot receive overlapping assigned/in-progress work orders; adjacent windows are allowed. Rescheduling excludes the work order being edited from its own conflict search. Completed and cancelled work orders cannot be rescheduled. Conflict responses use HTTP 409 and `TECHNICIAN_SCHEDULE_CONFLICT`.
+
+Example schedule request:
+
+```json
+{
+  "assignedTo": "64f000000000000000000001",
+  "scheduledFor": "2026-12-02T09:00:00.000Z",
+  "durationMinutes": 90
+}
+```
+
+The dispatch board is a read-time view of scheduled assignments, not a background calendar or notification service. Schedule validation is application-level; deployments requiring strict concurrent booking guarantees should add a MongoDB transaction/locking strategy before scaling dispatch writes across multiple concurrent schedulers.
 
 ## Operations and audit
 
@@ -106,7 +123,7 @@ Work order statuses: queued, assigned, in_progress, completed, cancelled. Asset,
 - Viewer roles are read-only. Owner/admin/operator may perform operational writes; owner/admin manage members and audit access.
 - Passwords are hashed with bcrypt (12 rounds). JWT signing secrets are environment-provided and production rejects the development fallback.
 - Validation uses Zod; duplicate tenant asset tags and incident/work-order references are protected by compound unique indexes.
-- Audit records are written for organization/member, asset, incident, and work-order mutations.
+- Audit records are written for organization/member, asset, incident, and work-order mutations, including work-order scheduling and rescheduling.
 
 ## Error envelope
 
@@ -116,4 +133,4 @@ Errors use a stable structure:
 { "error": { "code": "VALIDATION_ERROR", "message": "..." } }
 ```
 
-Common HTTP responses: 400 validation/reference error, 401 unauthenticated, 403 forbidden, 404 tenant-scoped resource not found, 409 duplicate or invalid lifecycle transition, and 500 unexpected server error.
+Common HTTP responses: 400 validation/reference error, 401 unauthenticated, 403 forbidden, 404 tenant-scoped resource not found, 409 duplicate, schedule conflict or invalid lifecycle transition, and 500 unexpected server error.
