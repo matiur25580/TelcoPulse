@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 const API = `${import.meta.env.VITE_API_URL ?? "http://localhost:4000"}/api/v1`;
 
@@ -50,7 +50,7 @@ export default function App() {
     if (token) void refresh(token).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Unable to load dashboard"));
   }, [token]);
 
-  async function submitAuth(event: React.FormEvent<HTMLFormElement>) {
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
