@@ -1,4 +1,5 @@
 import { Router } from "express";
+import mongoose, { Schema } from "mongoose";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { NetworkAsset } from "../models/NetworkAsset.js";
@@ -9,7 +10,10 @@ import { calculateChangeRisk, findImpactedAssets, hasWindowConflict } from "../s
 import { authenticate, allowRoles } from "../middleware/authenticate.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { createReference } from "../utils/identifiers.js";
+import { validateChangeVerification } from "../services/capacity-assurance.js";
 
+
+const ChangeVerification=(mongoose.models.NetworkChangeVerification as mongoose.Model<any>|undefined)??mongoose.model<any>("NetworkChangeVerification",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true,immutable:true},changeId:{type:Schema.Types.ObjectId,ref:"NetworkChange",required:true,index:true,immutable:true},version:{type:Number,required:true},result:{type:String,enum:["passed","partial","failed"],required:true},checks:[{key:{type:String,required:true},result:{type:String,enum:["pass","fail","not_applicable"],required:true},evidenceReference:{type:String,default:""}}],summary:{type:Schema.Types.Mixed,required:true},notes:{type:String,required:true,trim:true,maxlength:3000},verifiedBy:{type:Schema.Types.ObjectId,required:true,immutable:true},verifiedAt:{type:Date,required:true,immutable:true}},{timestamps:true}).index({organizationId:1,changeId:1,version:1},{unique:true}));
 export const changesRouter = Router();
 changesRouter.use(authenticate);
 
@@ -38,6 +42,28 @@ const transitions: Record<string, string[]> = {
   cancelled: []
 };
 
+
+changesRouter.get("/:id/verifications",asyncHandler(async(request,response)=>{
+ if(!Types.ObjectId.isValid(String(request.params.id))){response.status(400).json({error:{code:"INVALID_ID",message:"Change id is invalid"}});return;}
+ const change=await NetworkChange.findOne({_id:request.params.id,organizationId:request.auth!.organizationId}).select("_id");
+ if(!change){response.status(404).json({error:{code:"CHANGE_NOT_FOUND",message:"Network change not found"}});return;}
+ const items=await ChangeVerification.find({organizationId:request.auth!.organizationId,changeId:change._id}).sort({version:-1}).limit(50).populate("verifiedBy","name email").lean();
+ response.json({items});
+}));
+changesRouter.post("/:id/verifications",allowRoles("owner","admin","operator"),asyncHandler(async(request,response)=>{
+ if(!Types.ObjectId.isValid(String(request.params.id))){response.status(400).json({error:{code:"INVALID_ID",message:"Change id is invalid"}});return;}
+ const parsed=z.object({result:z.enum(["passed","partial","failed"]),notes:z.string().trim().min(10).max(3000),checks:z.array(z.object({key:z.string().trim().min(2).max(80),result:z.enum(["pass","fail","not_applicable"]),evidenceReference:z.string().trim().max(500).optional()})).min(1).max(50)}).safeParse(request.body);
+ if(!parsed.success){response.status(400).json({error:{code:"VALIDATION_ERROR",details:parsed.error.flatten()}});return;}
+ const organizationId=request.auth!.organizationId;
+ const change=await NetworkChange.findOne({_id:request.params.id,organizationId});
+ if(!change){response.status(404).json({error:{code:"CHANGE_NOT_FOUND",message:"Network change not found"}});return;}
+ if(change.status!=="completed"){response.status(409).json({error:{code:"CHANGE_NOT_COMPLETED",message:"Post-change verification is available only after implementation is completed"}});return;}
+ let summary;try{summary=validateChangeVerification(parsed.data.checks,parsed.data.result);}catch(error){response.status(400).json({error:{code:"INVALID_VERIFICATION",message:error instanceof Error?error.message:"Verification is invalid"}});return;}
+ const previous=await ChangeVerification.findOne({organizationId,changeId:change._id}).sort({version:-1}).select("version").lean();
+ const item=await ChangeVerification.create({organizationId,changeId:change._id,version:(previous?.version??0)+1,result:parsed.data.result,checks:parsed.data.checks,summary,notes:parsed.data.notes,verifiedBy:request.auth!.userId,verifiedAt:new Date()});
+ await recordAudit({organizationId,actorId:request.auth!.userId,action:"change.post_verification_recorded",entityType:"NetworkChangeVerification",entityId:item._id,metadata:{changeId:String(change._id),version:item.version,result:item.result}});
+ response.status(201).json({item});
+}));
 changesRouter.get("/", asyncHandler(async (request, response) => {
   const page = Math.max(1, Number(request.query.page) || 1);
   const pageSize = Math.min(100, Math.max(1, Number(request.query.pageSize) || 20));
