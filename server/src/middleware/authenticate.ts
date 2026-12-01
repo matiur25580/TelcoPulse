@@ -19,7 +19,7 @@ export const authenticate = asyncHandler(async (request: Request, response: Resp
   }
 
   try {
-    const decoded = jwt.verify(token, env.JWT_SECRET) as jwt.JwtPayload & TokenPayload;
+    const decoded = jwt.verify(token, env.JWT_SECRET, { issuer: "telcopulse-api", audience: "telcopulse-web" }) as jwt.JwtPayload & TokenPayload;
     if (!decoded.sub || !decoded.organizationId) throw new Error("Invalid token claims");
     const user = await User.findOne({
       _id: decoded.sub,
