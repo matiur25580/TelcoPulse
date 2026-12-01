@@ -52,7 +52,7 @@ usersRouter.post("/", allowRoles("owner", "admin"), asyncHandler(async (request,
 }));
 
 usersRouter.patch("/:id/role", allowRoles("owner", "admin"), asyncHandler(async (request, response) => {
-  if (!Types.ObjectId.isValid(request.params.id)) {
+  if (!Types.ObjectId.isValid(String(request.params.id))) {
     response.status(400).json({ error: { code: "INVALID_ID", message: "Member id is invalid" } });
     return;
   }
@@ -61,7 +61,7 @@ usersRouter.patch("/:id/role", allowRoles("owner", "admin"), asyncHandler(async 
     response.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
     return;
   }
-  const member = await User.findOne({ _id: request.params.id, organizationId: request.auth!.organizationId });
+  const member = await User.findOne({ _id: String(request.params.id), organizationId: request.auth!.organizationId });
   if (!member || member.role === "owner") {
     response.status(404).json({ error: { code: "MEMBER_NOT_FOUND", message: "Member not found" } });
     return;
