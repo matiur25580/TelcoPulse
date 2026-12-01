@@ -67,11 +67,12 @@ Example asset:
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/incidents?page=1&pageSize=20` | Tenant-scoped incident queue |
+| GET | `/incidents/sla/overview?limit=100` | Live response/resolution SLA health for active incidents (maximum 200) |
 | POST | `/incidents` | Open an incident and calculate SLA deadlines |
 | PATCH | `/incidents/:id/status` | Move through the validated lifecycle |
 | PATCH | `/incidents/:id/assign` | Assign to an active organization member |
 
-Initial severity-based SLA defaults:
+The SLA overview evaluates each active incident against its response and resolution deadlines. Each target is classified as `on_track`, `at_risk` (within the 30-minute warning window), or `breached`; acknowledged/resolved timestamps are used to determine whether completed targets were met. The response includes tenant-scoped counts, per-incident state, remaining minutes or breach duration, and an evaluation timestamp. This endpoint is a read-time evaluation; it does not claim to send notifications or run a background scheduler.\n\nInitial severity-based SLA defaults:
 
 | Severity | Response target | Resolution target |
 |---|---:|---:|
