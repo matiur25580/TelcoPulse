@@ -9,7 +9,9 @@ TelcoPulse gives telecom operations teams one workspace for network inventory, i
 - Organization registration, member management, role-based access, and tenant-isolated APIs
 - Network asset inventory with tenant-unique asset tags, criticality, site metadata, and status tracking
 - Incident management with severity-based response/resolution targets, assignments, and guarded lifecycle transitions
+- Deterministic SLA health evaluation with on-track, at-risk, met, and breached states plus a tenant-scoped overview API
 - Work orders linked to organization-owned assets and incidents
+- Technician dispatch board with scheduled work windows, active-member assignment, and overlap conflict prevention
 - Append-only audit event history for important operational mutations
 - Operations dashboard with live asset, incident, and work-order summary metrics
 
@@ -42,13 +44,15 @@ npm run build
 
 ## API documentation
 
-See [docs/API.md](docs/API.md) for authentication, roles, endpoints, lifecycle rules, SLA defaults, error responses, and tenant-isolation guarantees.
+See [docs/API.md](docs/API.md) for authentication, roles, endpoints, lifecycle rules, SLA evaluation, technician scheduling, error responses, and tenant-isolation guarantees.
 
 ## Milestone roadmap
 
 - **M1 — Enterprise foundation:** completed and merged. TypeScript monorepo, validated configuration, secure Express baseline, React/Vite shell, health endpoint, Docker services, and CI.
-- **M2 — Network operations core:** organization identity and RBAC, tenant-scoped assets/incidents/work orders, severity-based SLA deadlines, audit history, dashboard metrics, and API documentation.
+- **M2 — Network operations core:** completed and merged. Organization identity and RBAC, tenant-scoped assets/incidents/work orders, severity-based SLA deadlines, audit history, dashboard metrics, and API documentation.
+- **M3 — SLA health monitoring:** completed and merged. Deterministic response/resolution SLA evaluation, risk and breach classification, tenant-scoped overview endpoint, unit tests, and API documentation.
+- **M4 — Technician dispatch and scheduling:** implementation submitted for review. Dispatch board, active technician directory, scheduled work windows, overlap detection, rescheduling audit events, frontend workflow, and focused scheduling tests.
 
-## Security notes
+## Security and operational boundaries
 
-The authenticated server-side user record is the source of tenant scope. Client-supplied organization identifiers are never trusted. Access tokens expire after eight hours; the starter browser client keeps them in memory rather than persistent browser storage. Configure secrets and infrastructure securely before production use. Production deployment remains operator-controlled.
+The authenticated server-side user record is the source of tenant scope. Client-supplied organization identifiers are never trusted. Access tokens expire after eight hours; the starter browser client keeps them in memory rather than persistent browser storage. Technician schedules are checked at application level against existing assigned/in-progress work; strict multi-writer scheduling guarantees would require a transaction/locking strategy. Configure secrets and infrastructure securely before production use. Production deployment remains operator-controlled.
