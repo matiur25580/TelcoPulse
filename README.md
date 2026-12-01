@@ -55,6 +55,6 @@ See [docs/API.md](docs/API.md) for authentication, roles, endpoints, lifecycle r
 - **M5 — Network topology and dependency intelligence:** tenant-scoped topology links, cycle protection, graph inventory and deterministic dependency blast-radius analysis.
 - **M6 — Network change control:** planned/emergency change requests, maintenance windows, implementation/rollback plans, deterministic risk scoring, role-gated approval, overlap prevention and audited lifecycle.
 
-## Security and operational boundaries
+- **M7 — Capacity utilization intelligence:** versioned, provenance-bearing throughput observations for active topology links; deterministic utilization/headroom bands and latest-per-link overview.\n- **M8 — Post-change verification:** append-only verification versions for completed network changes, evidence-backed failed controls and outcome summaries.\n\n## Security and operational boundaries
 
 The authenticated server-side user record is the source of tenant scope. Client-supplied organization identifiers are never trusted. Access tokens expire after eight hours; the starter browser client keeps them in memory rather than persistent browser storage. Technician schedules are checked at application level against existing assigned/in-progress work; strict multi-writer scheduling guarantees would require a transaction/locking strategy. Configure secrets and infrastructure securely before production use. Production deployment remains operator-controlled.
