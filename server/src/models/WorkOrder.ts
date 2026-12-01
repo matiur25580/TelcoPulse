@@ -11,6 +11,8 @@ const workOrderSchema = new Schema({
   incidentId: { type: Schema.Types.ObjectId, ref: "Incident" },
   assignedTo: { type: Schema.Types.ObjectId, ref: "User" },
   scheduledFor: { type: Date },
+  scheduledEndAt: { type: Date },
+  durationMinutes: { type: Number, min: 15, max: 480, default: 60 },
   completedAt: { type: Date },
   createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
   updatedBy: { type: Schema.Types.ObjectId, ref: "User", required: true }
@@ -18,4 +20,5 @@ const workOrderSchema = new Schema({
 
 workOrderSchema.index({ organizationId: 1, workOrderNumber: 1 }, { unique: true });
 workOrderSchema.index({ organizationId: 1, status: 1, priority: 1 });
+workOrderSchema.index({ organizationId: 1, assignedTo: 1, scheduledFor: 1, scheduledEndAt: 1 });
 export const WorkOrder = model("WorkOrder", workOrderSchema);
