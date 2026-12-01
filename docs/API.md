@@ -134,3 +134,25 @@ Errors use a stable structure:
 ```
 
 Common HTTP responses: 400 validation/reference error, 401 unauthenticated, 403 forbidden, 404 tenant-scoped resource not found, 409 duplicate, schedule conflict or invalid lifecycle transition, and 500 unexpected server error.
+
+## Network topology and dependency impact (M5)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/topology/graph` | Tenant-scoped asset nodes and active/planned topology links |
+| POST | `/topology/links` | Create a typed relationship between two in-tenant assets |
+| DELETE | `/topology/links/:id` | Decommission a link without deleting its history |
+| GET | `/topology/impact/:assetId` | Traverse recorded dependency links to estimate downstream blast radius |
+
+Relationship types are `depends_on`, `connects_to`, `backs_up`, and `feeds`. Self-links and dependency cycles are rejected. The impact endpoint follows only active/planned `depends_on` edges and reports a potential dependency blast radius, not live telemetry or guaranteed service impact.
+
+## Network change control (M6)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/changes?page=1&pageSize=20&status=submitted&riskBand=high` | Tenant-scoped change register |
+| GET | `/changes/:id` | Change detail with asset and impact references |
+| POST | `/changes` | Create a change request and deterministic risk estimate |
+| PATCH | `/changes/:id/status` | Submit, approve/reject, schedule, start, complete or cancel |
+
+A change request includes affected assets, maintenance window, implementation plan and rollback plan. Risk score is a deterministic planning estimate using change type, maximum selected asset criticality and count of transitively dependent assets. Only owners/admins may approve. Scheduling rejects overlapping windows for shared assets among scheduled/in-progress changes. Lifecycle transitions are allow-listed and audited. This is application-level validation; no automated network configuration, traffic draining, maintenance execution, or live service telemetry is claimed.

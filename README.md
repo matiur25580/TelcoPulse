@@ -51,7 +51,9 @@ See [docs/API.md](docs/API.md) for authentication, roles, endpoints, lifecycle r
 - **M1 — Enterprise foundation:** completed and merged. TypeScript monorepo, validated configuration, secure Express baseline, React/Vite shell, health endpoint, Docker services, and CI.
 - **M2 — Network operations core:** completed and merged. Organization identity and RBAC, tenant-scoped assets/incidents/work orders, severity-based SLA deadlines, audit history, dashboard metrics, and API documentation.
 - **M3 — SLA health monitoring:** completed and merged. Deterministic response/resolution SLA evaluation, risk and breach classification, tenant-scoped overview endpoint, unit tests, and API documentation.
-- **M4 — Technician dispatch and scheduling:** implementation submitted for review. Dispatch board, active technician directory, scheduled work windows, overlap detection, rescheduling audit events, frontend workflow, and focused scheduling tests.
+- **M4 — Technician dispatch and scheduling:** completed and merged. Dispatch board, active technician directory, scheduled work windows, overlap detection, rescheduling audit events, frontend workflow, and focused scheduling tests.
+- **M5 — Network topology and dependency intelligence:** tenant-scoped topology links, cycle protection, graph inventory and deterministic dependency blast-radius analysis.
+- **M6 — Network change control:** planned/emergency change requests, maintenance windows, implementation/rollback plans, deterministic risk scoring, role-gated approval, overlap prevention and audited lifecycle.
 
 ## Security and operational boundaries
 

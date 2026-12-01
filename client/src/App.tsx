@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { NetworkChangeWorkspace } from "./NetworkChangeWorkspace.js";
 
 const API = `${import.meta.env.VITE_API_URL ?? "http://localhost:4000"}/api/v1`;
 
@@ -251,6 +252,7 @@ export default function App() {
         <section className="panel recent-work-orders"><div className="panel-heading"><div><p className="eyebrow">MAINTENANCE QUEUE</p><h2>Recent work orders</h2></div><span>{workOrders.length} recent</span></div>
           {workOrders.length ? <div className="data-list">{workOrders.map(item => <div className="data-row" key={item._id}><div className="asset-icon">WO</div><div className="data-main"><strong>{item.title}</strong><small>{item.workOrderNumber} · {item.assetId?.assetTag ?? "Asset"} · {item.assignedTo?.name ?? "Unassigned"}</small></div><span className="state">{item.status.replace("_", " ")}</span></div>)}</div> : <p className="empty">No work orders have been created.</p>}
         </section>
+        <NetworkChangeWorkspace token={token} assets={assets} />
         <footer className="workspace-footer">TelcoPulse · Operational visibility for resilient networks</footer>
       </section>
     </main>

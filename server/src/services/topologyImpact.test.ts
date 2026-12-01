@@ -1,0 +1,9 @@
+import { describe, expect, it } from "vitest";
+import { calculateChangeRisk, findImpactedAssets, hasDependencyPath, hasWindowConflict } from "./topologyImpact.js";
+describe("network topology impact analysis", () => {
+ const links=[{sourceAssetId:"tower",targetAssetId:"router",relationship:"depends_on"},{sourceAssetId:"router",targetAssetId:"core",relationship:"depends_on"},{sourceAssetId:"backup",targetAssetId:"core",relationship:"backs_up"}];
+ it("calculates transitive dependent assets without treating backup links as hard dependencies",()=>{expect(findImpactedAssets(["core"],links)).toEqual(["router","tower"]);});
+ it("detects dependency paths for cycle prevention",()=>{expect(hasDependencyPath("tower","core",links)).toBe(true);expect(hasDependencyPath("core","tower",links)).toBe(false);});
+ it("calculates deterministic risk bands",()=>{expect(calculateChangeRisk({changeType:"planned",criticalities:["low"],impactedAssetCount:0})).toEqual({score:20,band:"low"});expect(calculateChangeRisk({changeType:"emergency",criticalities:["critical"],impactedAssetCount:8})).toEqual({score:100,band:"critical"});});
+ it("detects overlapping windows only when at least one asset is shared",()=>{expect(hasWindowConflict({start:new Date("2026-12-05T10:00:00Z"),end:new Date("2026-12-05T11:00:00Z"),assetIds:["a"]},[{start:new Date("2026-12-05T10:30:00Z"),end:new Date("2026-12-05T12:00:00Z"),assetIds:["a"]}])).toBe(true);expect(hasWindowConflict({start:new Date("2026-12-05T10:00:00Z"),end:new Date("2026-12-05T11:00:00Z"),assetIds:["a"]},[{start:new Date("2026-12-05T10:30:00Z"),end:new Date("2026-12-05T12:00:00Z"),assetIds:["b"]}])).toBe(false);});
+});
