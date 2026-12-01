@@ -3,6 +3,12 @@ import express from "express";
 import helmet from "helmet";
 import { env } from "./config/env.js";
 import { healthRouter } from "./routes/health.js";
+import { authRouter } from "./routes/auth.js";
+import { assetsRouter } from "./routes/assets.js";
+import { incidentsRouter } from "./routes/incidents.js";
+import { workOrdersRouter } from "./routes/workOrders.js";
+import { auditRouter } from "./routes/audit.js";
+import { dashboardRouter } from "./routes/dashboard.js";
 
 export const app = express();
 
@@ -15,7 +21,22 @@ app.get("/api/v1", (_request, response) => {
   response.json({ name: "TelcoPulse API", version: "v1" });
 });
 app.use("/api/v1/health", healthRouter);
+app.use("/api/v1/auth", authRouter);
+app.use("/api/v1/assets", assetsRouter);
+app.use("/api/v1/incidents", incidentsRouter);
+app.use("/api/v1/work-orders", workOrdersRouter);
+app.use("/api/v1/audit", auditRouter);
+app.use("/api/v1/dashboard", dashboardRouter);
 
 app.use((_request, response) => {
   response.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
+});
+
+app.use((error: unknown, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
+  if (error && typeof error === "object" && "code" in error && error.code === 11000) {
+    response.status(409).json({ error: { code: "DUPLICATE_RESOURCE", message: "A record with this identifier already exists" } });
+    return;
+  }
+  console.error("Unhandled API error", error);
+  response.status(500).json({ error: { code: "INTERNAL_ERROR", message: "An unexpected error occurred" } });
 });
