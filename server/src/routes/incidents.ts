@@ -43,7 +43,7 @@ incidentsRouter.get("/sla/overview", asyncHandler(async (request, response) => {
   const summary = items.reduce((counts, item) => {
     counts[item.sla.overall] += 1;
     return counts;
-  }, { on_track: 0, at_risk: 0, breached: 0 });
+  }, { on_track: 0, at_risk: 0, breached: 0, met: 0 });
   response.json({ summary, items, limit, evaluatedAt: new Date().toISOString() });
 }));
 
