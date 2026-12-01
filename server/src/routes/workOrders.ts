@@ -79,7 +79,7 @@ workOrdersRouter.post("/", allowRoles("owner", "admin", "operator"), asyncHandle
 }));
 
 workOrdersRouter.patch("/:id/status", allowRoles("owner", "admin", "operator"), asyncHandler(async (request, response) => {
-  if (!Types.ObjectId.isValid(request.params.id)) {
+  if (!Types.ObjectId.isValid(String(request.params.id))) {
     response.status(400).json({ error: { code: "INVALID_ID", message: "Work order id is invalid" } });
     return;
   }
@@ -88,7 +88,7 @@ workOrdersRouter.patch("/:id/status", allowRoles("owner", "admin", "operator"), 
     response.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
     return;
   }
-  const item = await WorkOrder.findOne({ _id: request.params.id, organizationId: request.auth!.organizationId });
+  const item = await WorkOrder.findOne({ _id: String(request.params.id), organizationId: request.auth!.organizationId });
   if (!item) {
     response.status(404).json({ error: { code: "WORK_ORDER_NOT_FOUND", message: "Work order not found" } });
     return;
