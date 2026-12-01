@@ -73,7 +73,7 @@ changesRouter.post("/", allowRoles("owner", "admin", "operator"), asyncHandler(a
     riskScore: risk.score, riskBand: risk.band, createdBy: request.auth!.userId, updatedBy: request.auth!.userId
   });
   await recordAudit({ organizationId, actorId: request.auth!.userId, action: "change.created", entityType: "NetworkChange", entityId: item._id, metadata: { changeNumber: item.changeNumber, riskScore: risk.score, riskBand: risk.band, impactedAssets: impactAssets.length } });
-  response.status(201).json({ item, impact: { impactedAssets, risk } });
+  response.status(201).json({ item, impact: { impactedAssets: impactAssets, risk } });
 }));
 
 changesRouter.patch("/:id/status", allowRoles("owner", "admin", "operator"), asyncHandler(async (request, response) => {
