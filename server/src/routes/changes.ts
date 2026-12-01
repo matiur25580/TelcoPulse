@@ -60,7 +60,8 @@ changesRouter.post("/:id/verifications",allowRoles("owner","admin","operator"),a
  if(change.status!=="completed"){response.status(409).json({error:{code:"CHANGE_NOT_COMPLETED",message:"Post-change verification is available only after implementation is completed"}});return;}
  let summary;try{summary=validateChangeVerification(parsed.data.checks,parsed.data.result);}catch(error){response.status(400).json({error:{code:"INVALID_VERIFICATION",message:error instanceof Error?error.message:"Verification is invalid"}});return;}
  const previous=await ChangeVerification.findOne({organizationId,changeId:change._id}).sort({version:-1}).select("version").lean();
- const item=await ChangeVerification.create({organizationId,changeId:change._id,version:(previous?.version??0)+1,result:parsed.data.result,checks:parsed.data.checks,summary,notes:parsed.data.notes,verifiedBy:request.auth!.userId,verifiedAt:new Date()});
+ const previousVersion=previous&&!Array.isArray(previous)?Number((previous as any).version)||0:0;
+ const item=await ChangeVerification.create({organizationId,changeId:change._id,version:previousVersion+1,result:parsed.data.result,checks:parsed.data.checks,summary,notes:parsed.data.notes,verifiedBy:request.auth!.userId,verifiedAt:new Date()});
  await recordAudit({organizationId,actorId:request.auth!.userId,action:"change.post_verification_recorded",entityType:"NetworkChangeVerification",entityId:item._id,metadata:{changeId:String(change._id),version:item.version,result:item.result}});
  response.status(201).json({item});
 }));
