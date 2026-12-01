@@ -156,4 +156,25 @@ Relationship types are `depends_on`, `connects_to`, `backs_up`, and `feeds`. Sel
 | PATCH | `/changes/:id/status` | Submit, approve/reject, schedule, start, complete or cancel |
 
 A change request includes affected assets, maintenance window, implementation plan and rollback plan. Risk score is a deterministic planning estimate using change type, maximum selected asset criticality and count of transitively dependent assets. Only owners/admins may approve. Scheduling rejects overlapping windows for shared assets among scheduled/in-progress changes. Lifecycle transitions are allow-listed and audited. This is application-level validation; no automated network configuration, traffic draining, maintenance execution, or live service telemetry is claimed.
-\n\n## M7 — Capacity utilization\n- `POST /api/v1/topology/links/:id/capacity-observations` records a timestamped throughput sample for an active link with configured capacity. Requires operator role.\n- `GET /api/v1/topology/capacity-intelligence` returns latest-per-link observations, utilization bands and headroom.\n- Bands: normal ≤70%, elevated >70–85%, high >85–95%, critical >95%. Measurements include window and source provenance; no live telemetry is claimed.\n\n## M8 — Post-change verification\n- `POST /api/v1/changes/:id/verifications` records an append-only verification version after a change reaches completed status. Requires owner/admin/operator.\n- `GET /api/v1/changes/:id/verifications` lists verification versions.\n- Failed controls require evidence references. Passed/partial/failed outcomes are validated against checklist results.\n
+
+
+## Problem management and root-cause intelligence (M7)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/problems?page=1&pageSize=20&status=investigating&rootCauseCategory=fiber` | Tenant-scoped problem register |
+| POST | `/problems` | Link recurring incidents/assets to a problem record |
+| PATCH | `/problems/:id` | Update root-cause evidence, workaround, actions and lifecycle |
+
+Problem records group multiple organization-owned incidents and optional network assets. Root-cause categories include configuration, hardware, software, capacity, power, fiber, third party, environmental and unknown. Lifecycle transitions are guarded: open → investigating → known_error/resolved → closed; resolved records may be reopened for investigation. Resolution requires a documented root-cause summary and at least one corrective action. Mutations are audited. The feature records operator analysis; it does not claim automated causal inference.
+
+## Service impact and quality intelligence (M8)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/service-impacts?page=1&pageSize=20&status=active` | Tenant-scoped service impact register |
+| GET | `/service-impacts/summary?from=2026-12-01T00:00:00.000Z&to=2027-01-01T00:00:00.000Z` | Service/region impact aggregation |
+| POST | `/service-impacts` | Record an incident's affected service, region, aggregate subscriber count and impact start |
+| PATCH | `/service-impacts/:id/restore` | Record restoration time |
+
+Each incident can have one impact record per organization. The summary derives downtime minutes from impact start/restoration timestamps and subscriber-minutes as the entered aggregate affected-subscriber count multiplied by downtime. Active impacts use evaluation time. The response groups impact by service and region and reports active incident counts. These operator-entered records are not unique-customer counts, measured service availability, billing data, live telemetry or an SLA certification. Restoration timestamps must be between impact start and the current time.
