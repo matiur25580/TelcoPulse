@@ -72,7 +72,7 @@ incidentsRouter.post("/", allowRoles("owner", "admin", "operator"), asyncHandler
 }));
 
 incidentsRouter.patch("/:id/status", allowRoles("owner", "admin", "operator"), asyncHandler(async (request, response) => {
-  if (!Types.ObjectId.isValid(request.params.id)) {
+  if (!Types.ObjectId.isValid(String(request.params.id))) {
     response.status(400).json({ error: { code: "INVALID_ID", message: "Incident id is invalid" } });
     return;
   }
@@ -81,7 +81,7 @@ incidentsRouter.patch("/:id/status", allowRoles("owner", "admin", "operator"), a
     response.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
     return;
   }
-  const incident = await Incident.findOne({ _id: request.params.id, organizationId: request.auth!.organizationId });
+  const incident = await Incident.findOne({ _id: String(request.params.id), organizationId: request.auth!.organizationId });
   if (!incident) {
     response.status(404).json({ error: { code: "INCIDENT_NOT_FOUND", message: "Incident not found" } });
     return;
@@ -108,7 +108,7 @@ incidentsRouter.patch("/:id/status", allowRoles("owner", "admin", "operator"), a
 }));
 
 incidentsRouter.patch("/:id/assign", allowRoles("owner", "admin", "operator"), asyncHandler(async (request, response) => {
-  if (!Types.ObjectId.isValid(request.params.id)) {
+  if (!Types.ObjectId.isValid(String(request.params.id))) {
     response.status(400).json({ error: { code: "INVALID_ID", message: "Incident id is invalid" } });
     return;
   }
@@ -118,7 +118,7 @@ incidentsRouter.patch("/:id/assign", allowRoles("owner", "admin", "operator"), a
     return;
   }
   const [incident, assignee] = await Promise.all([
-    Incident.findOne({ _id: request.params.id, organizationId: request.auth!.organizationId }),
+    Incident.findOne({ _id: String(request.params.id), organizationId: request.auth!.organizationId }),
     User.findOne({ _id: parsed.data.userId, organizationId: request.auth!.organizationId, active: true }).select("_id")
   ]);
   if (!incident) {
