@@ -1,0 +1,118 @@
+# TelcoPulse API reference
+
+Base URL: `/api/v1`
+
+All protected routes require `Authorization: Bearer <accessToken>`. Access tokens expire after eight hours. Tokens are intentionally held in browser memory by the sample client.
+
+## Authentication
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/auth/register` | Create an organization and its first owner |
+| POST | `/auth/login` | Authenticate an existing member |
+| GET | `/auth/me` | Return current member and organization |
+
+Registration body:
+
+```json
+{
+  "organizationName": "Northstar Telecom",
+  "name": "Alex Morgan",
+  "email": "alex@example.com",
+  "password": "use-a-unique-12-char-password"
+}
+```
+
+Login body:
+
+```json
+{ "email": "alex@example.com", "password": "your-password" }
+```
+
+## Organization members
+
+| Method | Endpoint | Role |
+|---|---|---|
+| GET | `/users` | Owner, admin |
+| POST | `/users` | Owner, admin |
+| PATCH | `/users/:id/role` | Owner, admin |
+
+An owner can assign admin, operator, or viewer. An admin cannot grant admin privileges. Owner membership cannot be demoted through this endpoint.
+
+## Network assets
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/assets?page=1&pageSize=20` | Tenant-scoped, paginated inventory |
+| GET | `/assets/:id` | Fetch one asset inside the current organization |
+| POST | `/assets` | Register an asset |
+| PATCH | `/assets/:id` | Update an asset |
+
+Supported asset types: tower, router, switch, fiber, radio, core, power, other. Status values: active, maintenance, degraded, retired. Asset tags are unique within an organization.
+
+Example asset:
+
+```json
+{
+  "assetTag": "TWR-DEL-001",
+  "name": "Delhi Central Tower",
+  "type": "tower",
+  "criticality": "critical",
+  "site": "North region"
+}
+```
+
+## Incidents and service-level targets
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/incidents?page=1&pageSize=20` | Tenant-scoped incident queue |
+| POST | `/incidents` | Open an incident and calculate SLA deadlines |
+| PATCH | `/incidents/:id/status` | Move through the validated lifecycle |
+| PATCH | `/incidents/:id/assign` | Assign to an active organization member |
+
+Initial severity-based SLA defaults:
+
+| Severity | Response target | Resolution target |
+|---|---:|---:|
+| P1 | 15 minutes | 4 hours |
+| P2 | 30 minutes | 8 hours |
+| P3 | 4 hours | 24 hours |
+| P4 | 8 hours | 72 hours |
+
+Allowed incident transitions are explicit: open → investigating → monitoring → resolved → closed, with a controlled return from resolved/monitoring to investigating where remediation needs to resume. Closed incidents are terminal.
+
+## Work orders
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/work-orders?page=1&pageSize=20` | Tenant-scoped work queue |
+| POST | `/work-orders` | Create a work order against an in-tenant asset |
+| PATCH | `/work-orders/:id/status` | Update its validated lifecycle |
+
+Work order statuses: queued, assigned, in_progress, completed, cancelled. Asset, incident, and assignee references are checked against the authenticated organization before creation.
+
+## Operations and audit
+
+- `GET /dashboard/summary` returns asset, active incident, critical incident, and open work-order counts.
+- `GET /audit?page=1&pageSize=25` is restricted to owner/admin and returns append-only audit events.
+
+## Authorization and tenant isolation
+
+- The API derives organization scope from the authenticated user record; it never accepts an organization ID from request bodies or query parameters as an authority.
+- All tenant-owned reads, updates, and counts include the authenticated organization ID.
+- Cross-tenant asset, incident, and member references are rejected.
+- Viewer roles are read-only. Owner/admin/operator may perform operational writes; owner/admin manage members and audit access.
+- Passwords are hashed with bcrypt (12 rounds). JWT signing secrets are environment-provided and production rejects the development fallback.
+- Validation uses Zod; duplicate tenant asset tags and incident/work-order references are protected by compound unique indexes.
+- Audit records are written for organization/member, asset, incident, and work-order mutations.
+
+## Error envelope
+
+Errors use a stable structure:
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "..." } }
+```
+
+Common HTTP responses: 400 validation/reference error, 401 unauthenticated, 403 forbidden, 404 tenant-scoped resource not found, 409 duplicate or invalid lifecycle transition, and 500 unexpected server error.
