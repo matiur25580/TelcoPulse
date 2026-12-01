@@ -10,6 +10,8 @@ import { workOrdersRouter } from "./routes/workOrders.js";
 import { auditRouter } from "./routes/audit.js";
 import { dashboardRouter } from "./routes/dashboard.js";
 import { usersRouter } from "./routes/users.js";
+import { topologyRouter } from "./routes/topology.js";
+import { changesRouter } from "./routes/changes.js";
 
 export const app = express();
 
@@ -29,6 +31,8 @@ app.use("/api/v1/incidents", incidentsRouter);
 app.use("/api/v1/work-orders", workOrdersRouter);
 app.use("/api/v1/audit", auditRouter);
 app.use("/api/v1/dashboard", dashboardRouter);
+app.use("/api/v1/topology", topologyRouter);
+app.use("/api/v1/changes", changesRouter);
 
 app.use((_request, response) => {
   response.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
