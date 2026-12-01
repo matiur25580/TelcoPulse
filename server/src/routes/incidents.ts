@@ -5,6 +5,7 @@ import { Incident } from "../models/Incident.js";
 import { NetworkAsset } from "../models/NetworkAsset.js";
 import { User } from "../models/User.js";
 import { recordAudit } from "../services/audit.js";
+import { evaluateIncidentSla } from "../services/slaMonitor.js";
 import { canTransitionIncident, getSlaTargets, type IncidentStatus } from "../services/incidentLifecycle.js";
 import { authenticate, allowRoles } from "../middleware/authenticate.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -19,6 +20,32 @@ const createSchema = z.object({
   severity: z.enum(["P1", "P2", "P3", "P4"]).default("P3"),
   affectedAssetIds: z.array(z.string().refine(Types.ObjectId.isValid)).max(30).default([])
 });
+
+
+incidentsRouter.get("/sla/overview", asyncHandler(async (request, response) => {
+  const limit = Math.min(200, Math.max(1, Number(request.query.limit) || 100));
+  const incidents = await Incident.find({
+    organizationId: request.auth!.organizationId,
+    status: { $nin: ["resolved", "closed"] }
+  }).sort({ severity: 1, responseDueAt: 1 }).limit(limit)
+    .select("incidentNumber title severity status responseDueAt resolutionDueAt acknowledgedAt resolvedAt assignedTo")
+    .populate("assignedTo", "name email").lean();
+  const items = incidents.map((incident) => ({
+    ...incident,
+    sla: evaluateIncidentSla({
+      responseDueAt: incident.responseDueAt,
+      resolutionDueAt: incident.resolutionDueAt,
+      acknowledgedAt: incident.acknowledgedAt,
+      resolvedAt: incident.resolvedAt,
+      status: incident.status
+    })
+  }));
+  const summary = items.reduce((counts, item) => {
+    counts[item.sla.overall] += 1;
+    return counts;
+  }, { on_track: 0, at_risk: 0, breached: 0 });
+  response.json({ summary, items, limit, evaluatedAt: new Date().toISOString() });
+}));
 
 incidentsRouter.get("/", asyncHandler(async (request, response) => {
   const page = Math.max(1, Number(request.query.page) || 1);
