@@ -64,7 +64,7 @@ assetsRouter.post("/", allowRoles("owner", "admin", "operator"), asyncHandler(as
 }));
 
 assetsRouter.patch("/:id", allowRoles("owner", "admin", "operator"), asyncHandler(async (request, response) => {
-  if (!Types.ObjectId.isValid(request.params.id)) {
+  if (!Types.ObjectId.isValid(String(request.params.id))) {
     response.status(400).json({ error: { code: "INVALID_ID", message: "Asset id is invalid" } });
     return;
   }
@@ -74,7 +74,7 @@ assetsRouter.patch("/:id", allowRoles("owner", "admin", "operator"), asyncHandle
     return;
   }
   const asset = await NetworkAsset.findOneAndUpdate(
-    { _id: request.params.id, organizationId: request.auth!.organizationId },
+    { _id: String(request.params.id), organizationId: request.auth!.organizationId },
     { $set: { ...parsed.data, updatedBy: request.auth!.userId } },
     { new: true, runValidators: true }
   );
@@ -94,11 +94,11 @@ assetsRouter.patch("/:id", allowRoles("owner", "admin", "operator"), asyncHandle
 }));
 
 assetsRouter.get("/:id", asyncHandler(async (request, response) => {
-  if (!Types.ObjectId.isValid(request.params.id)) {
+  if (!Types.ObjectId.isValid(String(request.params.id))) {
     response.status(400).json({ error: { code: "INVALID_ID", message: "Asset id is invalid" } });
     return;
   }
-  const item = await NetworkAsset.findOne({ _id: request.params.id, organizationId: request.auth!.organizationId }).lean();
+  const item = await NetworkAsset.findOne({ _id: String(request.params.id), organizationId: request.auth!.organizationId }).lean();
   if (!item) {
     response.status(404).json({ error: { code: "ASSET_NOT_FOUND", message: "Asset not found" } });
     return;
