@@ -9,6 +9,7 @@ import { incidentsRouter } from "./routes/incidents.js";
 import { workOrdersRouter } from "./routes/workOrders.js";
 import { auditRouter } from "./routes/audit.js";
 import { dashboardRouter } from "./routes/dashboard.js";
+import { usersRouter } from "./routes/users.js";
 
 export const app = express();
 
@@ -22,6 +23,7 @@ app.get("/api/v1", (_request, response) => {
 });
 app.use("/api/v1/health", healthRouter);
 app.use("/api/v1/auth", authRouter);
+app.use("/api/v1/users", usersRouter);
 app.use("/api/v1/assets", assetsRouter);
 app.use("/api/v1/incidents", incidentsRouter);
 app.use("/api/v1/work-orders", workOrdersRouter);
