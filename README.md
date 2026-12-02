@@ -88,22 +88,22 @@ The repository uses a TypeScript MERN architecture with React/Vite, Express APIs
 Tenant scope must come from authenticated membership, not client-supplied organization identifiers. Apply least privilege, protect secrets, use HTTPS, backups, observability and independent domain/security review before production. Operational metrics depend on the completeness and quality of recorded data; do not imply live integrations, certified measurements or autonomous safety decisions unless explicitly implemented and validated.
 
 ## Illustrative dashboard gallery
-The following 12 vertically arranged screens are **illustrative mockups** with fictional records and metrics, not captured production screenshots or live telemetry.
+The following 12 vertically arranged panels are **illustrative dashboard mockups** with fictional sites, incidents and metrics. They are not captured production screens or live network feeds.
 
 ![TelcoPulse twelve illustrative dashboard screens](docs/assets/dashboard-gallery.svg)
 
-1. **Network operations overview** — a concept view for network operations overview.
-2. **Network asset inventory** — a concept view for network asset inventory.
-3. **Incident response command** — a concept view for incident response command.
-4. **SLA health monitoring** — a concept view for sla health monitoring.
-5. **Technician dispatch board** — a concept view for technician dispatch board.
-6. **Network topology explorer** — a concept view for network topology explorer.
-7. **Change control workspace** — a concept view for change control workspace.
-8. **Problem and root-cause register** — a concept view for problem and root-cause register.
-9. **Service impact intelligence** — a concept view for service impact intelligence.
-10. **Incident communications timeline** — a concept view for incident communications timeline.
-11. **Reliability scorecards** — a concept view for reliability scorecards.
-12. **Audit and access governance** — a concept view for audit and access governance.
+1. **Network operations overview** — Network health, active incidents and operational workload.
+2. **Site and cell registry** — Sites, cells, radios and lifecycle status.
+3. **Network topology explorer** — Linked network elements and dependency visibility.
+4. **Coverage and capacity planning** — Coverage gaps, utilization and capacity planning inputs.
+5. **Outage incident command** — Incident severity, affected areas and restoration timeline.
+6. **Field maintenance work orders** — Assigned maintenance, execution evidence and review.
+7. **Service quality monitoring** — Operator-recorded availability and quality indicators.
+8. **Customer impact analysis** — Affected service areas and customer-impact estimates.
+9. **Change and rollout calendar** — Planned changes, approvals and maintenance windows.
+10. **Asset lifecycle management** — Equipment inventory, warranty and lifecycle history.
+11. **SLA and performance intelligence** — Coverage-aware availability and SLA trend reporting.
+12. **Audit and access governance** — Tenant roles, change approvals and immutable audit events.
 
 ## Roadmap and production readiness
 The milestone sections above remain the source of truth for delivered functionality. Further integrations, automated notifications, external data adapters, enhanced concurrency, resilience testing and independent domain validation should be treated as future work until implemented and verified.
