@@ -125,7 +125,7 @@ The dispatch board is a read-time view of scheduled assignments, not a backgroun
 - Validation uses Zod; duplicate tenant asset tags and incident/work-order references are protected by compound unique indexes.
 - Audit records are written for organization/member, asset, incident, and work-order mutations, including work-order scheduling and rescheduling.
 
-## Error envelope
+## Incident communications governance (M9)\n\n| Method | Endpoint | Purpose |\n|---|---|---|\n| GET | `/communications?page=1&pageSize=25&incidentId=<id>` | Tenant-scoped, paginated incident update timeline |\n| POST | `/communications` | Append an operator-authored incident update |\n\nEach update is linked to an incident in the authenticated organization and records a per-incident sequence, audience (`internal`, `field`, `enterprise_customer`, `public`), channel (`internal_log`, `email_draft`, `sms_draft`, `status_page_draft`), update type (`initial`, `progress`, `restoration`), message and occurrence time. Records are append-only and audited. Email/SMS/status-page channels are drafts/classifications only: the API does not send or publish messages. Concurrent writers should use a transaction-backed sequence allocator before relying on gap-free sequence numbers.\n\n## Reliability scorecards (M10)\n\n| Method | Endpoint | Purpose |\n|---|---|---|\n| GET | `/reliability/scorecard?from=2026-12-01T00:00:00.000Z&to=2027-01-01T00:00:00.000Z` | Tenant-scoped operational scorecard for a bounded period |\n\nThe default period is the preceding 30 days; callers may request up to 366 days. The scorecard summarizes incident counts/severity, mean acknowledgement and resolution durations where timestamps exist, service-impact downtime and subscriber-minutes, problem backlog and completed change requests. Each source is capped at 1,000 records and the response exposes source counts plus truncation flags. It uses operator-recorded data and does not represent measured availability, contractual SLA certification, deduplicated customers or live telemetry.\n\n## Error envelope
 
 Errors use a stable structure:
 
@@ -178,3 +178,21 @@ Problem records group multiple organization-owned incidents and optional network
 | PATCH | `/service-impacts/:id/restore` | Record restoration time |
 
 Each incident can have one impact record per organization. The summary derives downtime minutes from impact start/restoration timestamps and subscriber-minutes as the entered aggregate affected-subscriber count multiplied by downtime. Active impacts use evaluation time. The response groups impact by service and region and reports active incident counts. These operator-entered records are not unique-customer counts, measured service availability, billing data, live telemetry or an SLA certification. Restoration timestamps must be between impact start and the current time.
+
+
+## Incident communications governance (M9)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/communications?page=1&pageSize=25&incidentId=<id>` | Tenant-scoped, paginated incident update timeline |
+| POST | `/communications` | Append an operator-authored incident update |
+
+Each update is linked to an incident in the authenticated organization and records a per-incident sequence, audience (`internal`, `field`, `enterprise_customer`, `public`), channel (`internal_log`, `email_draft`, `sms_draft`, `status_page_draft`), update type (`initial`, `progress`, `restoration`), message and occurrence time. Records are append-only and audited. Email/SMS/status-page channels are drafts/classifications only: the API does not send or publish messages. Concurrent writers should use a transaction-backed sequence allocator before relying on gap-free sequence numbers.
+
+## Reliability scorecards (M10)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/reliability/scorecard?from=2026-12-01T00:00:00.000Z&to=2027-01-01T00:00:00.000Z` | Tenant-scoped operational scorecard for a bounded period |
+
+The default period is the preceding 30 days; callers may request up to 366 days. The scorecard summarizes incident counts/severity, mean acknowledgement and resolution durations where timestamps exist, service-impact downtime and subscriber-minutes, problem backlog and completed change requests. Each source is capped at 1,000 records and the response exposes source counts plus truncation flags. It uses operator-recorded data and does not represent measured availability, contractual SLA certification, deduplicated customers or live telemetry.

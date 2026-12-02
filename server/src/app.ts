@@ -14,6 +14,8 @@ import { topologyRouter } from "./routes/topology.js";
 import { changesRouter } from "./routes/changes.js";
 import { problemsRouter } from "./routes/problems.js";
 import { serviceImpactsRouter } from "./routes/serviceImpacts.js";
+import { communicationsRouter } from "./routes/communications.js";
+import { reliabilityRouter } from "./routes/reliability.js";
 
 export const app = express();
 
@@ -37,6 +39,8 @@ app.use("/api/v1/topology", topologyRouter);
 app.use("/api/v1/changes", changesRouter);
 app.use("/api/v1/problems", problemsRouter);
 app.use("/api/v1/service-impacts", serviceImpactsRouter);
+app.use("/api/v1/communications", communicationsRouter);
+app.use("/api/v1/reliability", reliabilityRouter);
 
 app.use((_request, response) => {
   response.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
