@@ -67,3 +67,43 @@ See [docs/API.md](docs/API.md) for authentication, roles, endpoints, lifecycle r
 ## Security and operational boundaries
 
 The authenticated server-side user record is the source of tenant scope. Client-supplied organization identifiers are never trusted. Access tokens expire after eight hours; the starter browser client keeps them in memory rather than persistent browser storage. Technician schedules are checked at application level against existing assigned/in-progress work; strict multi-writer scheduling guarantees would require a transaction/locking strategy. Configure secrets and infrastructure securely before production use. Production deployment remains operator-controlled.
+
+
+---
+
+## Product brief and intended users
+TelcoPulse is built for network operations leaders, NOC engineers, service assurance teams, field dispatchers and telecom reliability analysts. A tenant-scoped command workspace for network assets, incidents, SLA response, technician dispatch, topology dependencies, change control, problems, service impacts and reliability scorecards.
+
+## Enterprise capability map
+- Network asset and service inventory with incident lifecycle and severity-derived targets.
+- Technician dispatch, scheduled work windows and assignment conflict checks.
+- Network topology, dependency blast-radius analysis and audited change control.
+- Problem management, service-impact records and incident communication drafts.
+- Bounded reliability scorecards with explicit measurement limitations.
+
+## Architecture and quality
+The repository uses a TypeScript MERN architecture with React/Vite, Express APIs and MongoDB/Mongoose. Keep authorization server-side, validate all input, use bounded pagination, preserve actor-attributed history and document the provenance of derived metrics. Run `npm run typecheck`, `npm test` and `npm run build` where defined; verify CI on the review branch.
+
+## Security and operational boundaries
+Tenant scope must come from authenticated membership, not client-supplied organization identifiers. Apply least privilege, protect secrets, use HTTPS, backups, observability and independent domain/security review before production. Operational metrics depend on the completeness and quality of recorded data; do not imply live integrations, certified measurements or autonomous safety decisions unless explicitly implemented and validated.
+
+## Illustrative dashboard gallery
+The following 12 vertically arranged screens are **illustrative mockups** with fictional records and metrics, not captured production screenshots or live telemetry.
+
+![TelcoPulse twelve illustrative dashboard screens](docs/assets/dashboard-gallery.svg)
+
+1. **Network operations overview** — a concept view for network operations overview.
+2. **Network asset inventory** — a concept view for network asset inventory.
+3. **Incident response command** — a concept view for incident response command.
+4. **SLA health monitoring** — a concept view for sla health monitoring.
+5. **Technician dispatch board** — a concept view for technician dispatch board.
+6. **Network topology explorer** — a concept view for network topology explorer.
+7. **Change control workspace** — a concept view for change control workspace.
+8. **Problem and root-cause register** — a concept view for problem and root-cause register.
+9. **Service impact intelligence** — a concept view for service impact intelligence.
+10. **Incident communications timeline** — a concept view for incident communications timeline.
+11. **Reliability scorecards** — a concept view for reliability scorecards.
+12. **Audit and access governance** — a concept view for audit and access governance.
+
+## Roadmap and production readiness
+The milestone sections above remain the source of truth for delivered functionality. Further integrations, automated notifications, external data adapters, enhanced concurrency, resilience testing and independent domain validation should be treated as future work until implemented and verified.
