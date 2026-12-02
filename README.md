@@ -15,6 +15,8 @@ TelcoPulse gives telecom operations teams one workspace for network inventory, i
 - Network topology graph, dependency blast-radius analysis, and audited change-control lifecycle
 - Problem management linking recurring incidents to documented root causes, workarounds, corrective and preventive actions
 - Service-impact register with service/region aggregation, restoration tracking, downtime and subscriber-minute measures
+- Append-only incident communications timeline with audience/channel-labelled operator updates and message drafts
+- Tenant-scoped reliability scorecards for incident response/resolution, service-impact exposure, problem backlog and completed changes
 - Append-only audit event history for important operational mutations
 - Operations dashboard with live asset, incident, and work-order summary metrics
 
@@ -59,6 +61,8 @@ See [docs/API.md](docs/API.md) for authentication, roles, endpoints, lifecycle r
 - **M6 — Network change control:** completed and merged. Planned/emergency change requests, maintenance windows, implementation/rollback plans, deterministic risk scoring, role-gated approval, overlap prevention and audited lifecycle.
 - **M7 — Problem and root-cause intelligence:** completed in this milestone. Incident correlation, root-cause categories, known-error/workaround records, corrective/preventive actions, guarded resolution and audit history.
 - **M8 — Service impact intelligence:** completed in this milestone. Incident-linked service/region impact records, restoration tracking, downtime and subscriber-minute aggregation with explicit measurement boundaries.
+- **M9 — Incident communications governance:** completed in this milestone. Append-only, sequenced incident updates with audience/channel classification, tenant isolation and audit history; message delivery remains an external operator workflow.
+- **M10 — Reliability scorecards:** completed in this milestone. Bounded date-range reporting across incidents, service impacts, problems and changes, including acknowledgement/resolution averages and explicit data-quality boundaries.
 
 ## Security and operational boundaries
 
