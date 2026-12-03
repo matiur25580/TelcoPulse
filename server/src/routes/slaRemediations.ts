@@ -58,7 +58,7 @@ slaRemediationsRouter.patch("/:id/decision",allowRoles("owner","admin"),asyncHan
  const updated=await SlaRemediation.findOneAndUpdate({_id:item._id,organizationId:request.auth!.organizationId,status:"proposed",requestedBy:{$ne:request.auth!.userId}},{$set:{status:parsed.data.decision,decisionBy:new Types.ObjectId(request.auth!.userId),decisionAt:new Date(),decisionNote:parsed.data.note},$inc:{eventSequence:1}},{new:true,runValidators:true});
  if(!updated){response.status(409).json({error:{code:"CONCURRENT_UPDATE",message:"Remediation changed before the decision could be recorded"}});return;}
  await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:parsed.data.decision,fromStatus:previous,toStatus:updated.status,actorId:request.auth!.userId,note:parsed.data.note,sequence:updated.eventSequence});
- await recordAudit({organizationId:item.organizationId.toString(),actorId:request.auth!.userId,action:"sla_remediation.decision_recorded",entityType:"SlaRemediation",entityId:item._id,metadata:{status:item.status}});
+ await recordAudit({organizationId:item.organizationId.toString(),actorId:request.auth!.userId,action:"sla_remediation.decision_recorded",entityType:"SlaRemediation",entityId:item._id,metadata:{status:updated.status}});
  response.json({item:updated});
 }));
 slaRemediationsRouter.patch("/:id/progress",allowRoles("owner","admin","operator"),asyncHandler(async(request,response)=>{
