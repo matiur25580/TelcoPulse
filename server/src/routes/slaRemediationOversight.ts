@@ -1,4 +1,5 @@
 import {Router} from "express";
+import {Types} from "mongoose";
 import {SlaRemediation} from "../models/SlaRemediation.js";
 import {authenticate} from "../middleware/authenticate.js";
 import {asyncHandler} from "../utils/asyncHandler.js";
@@ -15,7 +16,7 @@ slaRemediationOversightRouter.get("/",asyncHandler(async(request,response)=>{
  const dueSoonCutoff=new Date(now.getTime()+7*24*60*60*1000);
  const [summary,overdueItems]=await Promise.all([
   SlaRemediation.aggregate([
-   {$match:{organizationId:new (await import("mongoose")).Types.ObjectId(organizationId)}},
+   {$match:{organizationId:new Types.ObjectId(organizationId)}},
    {$group:{
     _id:null,
     total:{$sum:1},
@@ -24,8 +25,8 @@ slaRemediationOversightRouter.get("/",asyncHandler(async(request,response)=>{
     awaitingVerification:{$sum:{$cond:[{$eq:["$status","submitted_for_verification"]},1,0]}},
     verified:{$sum:{$cond:[{$eq:["$status","verified"]},1,0]}},
     rejected:{$sum:{$cond:[{$eq:["$status","rejected"]},1,0]}},
-    overdue:{$sum:{$cond:[{$and:[{$nin:["$status",terminalStatuses]},{$lt:["$dueAt",now]}]},1,0]}},
-    dueSoon:{$sum:{$cond:[{$and:[{$nin:["$status",terminalStatuses]},{$gte:["$dueAt",now]},{$lte:["$dueAt",dueSoonCutoff]}]},1,0]}}
+    overdue:{$sum:{$cond:[{$and:[{$not:[{$in:["$status",terminalStatuses]}]},{$lt:["$dueAt",now]}]},1,0]}},
+    dueSoon:{$sum:{$cond:[{$and:[{$not:[{$in:["$status",terminalStatuses]}]},{$gte:["$dueAt",now]},{$lte:["$dueAt",dueSoonCutoff]}]},1,0]}}
    }},
    {$project:{_id:0,total:1,proposed:1,activeExecution:1,awaitingVerification:1,verified:1,rejected:1,overdue:1,dueSoon:1}}
   ]),
