@@ -23,4 +23,11 @@ describe("API foundation and access boundaries", () => {
     const body = await response.json() as { error: { code: string } };
     expect(body.error.code).toBe("UNAUTHENTICATED");
   });
+  it("rejects restoration review access without authentication", async () => {
+    const response = await fetch(`${address}/api/v1/restoration-reviews`);
+    expect(response.status).toBe(401);
+    const body = await response.json() as { error: { code: string } };
+    expect(body.error.code).toBe("UNAUTHENTICATED");
+  });
+
 });

@@ -18,6 +18,7 @@ import { communicationsRouter } from "./routes/communications.js";
 import { reliabilityRouter } from "./routes/reliability.js";
 import { slaRemediationsRouter } from "./routes/slaRemediations.js";
 import { slaRemediationOversightRouter } from "./routes/slaRemediationOversight.js";
+import { restorationReviewsRouter } from "./routes/restorationReviews.js";
 
 export const app = express();
 
@@ -45,6 +46,7 @@ app.use("/api/v1/communications", communicationsRouter);
 app.use("/api/v1/reliability", reliabilityRouter);
 app.use("/api/v1/sla-remediations", slaRemediationsRouter);
 app.use("/api/v1/sla-remediation-oversight", slaRemediationOversightRouter);
+app.use("/api/v1/restoration-reviews", restorationReviewsRouter);
 
 app.use((_request, response) => {
   response.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
