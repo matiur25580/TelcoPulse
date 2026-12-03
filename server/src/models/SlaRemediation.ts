@@ -13,6 +13,7 @@ const remediationSchema=new Schema({
  dueAt:{type:Date,required:true},
  priority:{type:String,enum:["low","normal","high","urgent"],default:"normal"},
  status:{type:String,enum:["proposed","approved","rejected","in_progress","submitted_for_verification","verified","rework_required"],default:"proposed"},
+ eventSequence:{type:Number,default:0,min:0},
  requestedBy:{type:Schema.Types.ObjectId,ref:"User",required:true,immutable:true},
  decisionBy:{type:Schema.Types.ObjectId,ref:"User",default:null},
  decisionAt:{type:Date,default:null},
