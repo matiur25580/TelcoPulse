@@ -1,7 +1,7 @@
 import {useEffect,useState,type FormEvent} from "react";
 type Incident={_id:string;incidentNumber:string;title:string;severity:string};
 type Owner={_id:string;name:string;role:string};
-type Oversight={asOf:string;dueSoonWindowDays:number;summary:{total:number;proposed:number;activeExecution:number;awaitingVerification:number;verified:number;rejected:number;overdue:number;dueSoon:number};overdueItems:Array<{_id:string;remediationNumber:string;title:string;status:string;dueAt:string;priority:string;incidentId?:{incidentNumber:string;title:string};ownerId?:{name:string}}>};
+type Oversight={asOf:string;dueSoonWindowDays:number;summary:{total:number;proposed:number;activeExecution:number;awaitingVerification:number;verified:number;rejected:number;overdue:number;dueSoon:number};overdueItems:Array<{_id:string;remediationNumber:string;title:string;status:string;dueAt:string;overdueDays:number;priority:string;incidentId?:{incidentNumber:string;title:string};ownerId?:{name:string}}>};
 type Remediation={_id:string;remediationNumber:string;title:string;status:string;priority:string;dueAt:string;rootCauseSummary:string;correctiveActions:string[];completionSummary?:string;evidenceReferences?:string[];decisionNote?:string;verificationNote?:string;ownerId:string|{_id:string;name:string};requestedBy:string|{_id:string};};
 const API=`${import.meta.env.VITE_API_URL??"http://localhost:4000"}/api/v1`;
 async function request<T>(path:string,token:string,init:RequestInit={}):Promise<T>{const response=await fetch(`${API}${path}`,{...init,headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`,...init.headers}});const body=await response.json();if(!response.ok)throw new Error(body.error?.message??body.error?.code??"Request failed");return body as T;}
