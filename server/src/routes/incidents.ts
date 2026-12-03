@@ -2,6 +2,9 @@ import { Router } from "express";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { Incident } from "../models/Incident.js";
+import { ServiceImpact } from "../models/ServiceImpact.js";
+import { RestorationReview } from "../models/RestorationReview.js";
+import { hasCompleteRestorationCoverage } from "../services/restorationVerification.js";
 import { NetworkAsset } from "../models/NetworkAsset.js";
 import { User } from "../models/User.js";
 import { recordAudit } from "../services/audit.js";
@@ -126,8 +129,8 @@ incidentsRouter.patch("/:id/status", allowRoles("owner", "admin", "operator"), a
         status: "approved"
       });
       if (!hasCompleteRestorationCoverage(
-        activeImpacts.map((id) => id.toString()),
-        approvedImpactIds.map((id) => id.toString())
+        activeImpacts.map((id: Types.ObjectId) => id.toString()),
+        approvedImpactIds.map((id: Types.ObjectId) => id.toString())
       )) {
         response.status(409).json({ error: { code: "RESTORATION_VERIFICATION_REQUIRED", message: "Every active service impact needs an approved restoration review before incident closure" } });
         return;
