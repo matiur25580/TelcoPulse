@@ -41,6 +41,6 @@ slaRemediationOversightRouter.get("/",asyncHandler(async(request,response)=>{
   asOf:now.toISOString(),
   window:{dueSoonDays:7},
   summary:summary[0]??{total:0,proposed:0,activeExecution:0,awaitingVerification:0,verified:0,rejected:0,overdue:0,dueSoon:0},
-  overdueItems
+  overdueItems:overdueItems.map(item=>({...item,overdueDays:Math.floor((now.getTime()-new Date(item.dueAt).getTime())/86400000)}))
  });
 }));
