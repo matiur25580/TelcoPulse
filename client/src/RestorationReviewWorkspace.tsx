@@ -4,7 +4,7 @@ type Incident = { _id: string; incidentNumber: string; title: string; status: st
 type ServiceImpact = { _id: string; serviceName: string; region: string; status: string };
 type Review = {
   _id: string; incidentId: Incident | string; status: string; operatorObservations: string;
-  proposedRestorationAt: string; decisionRationale?: string; proposedBy?: { name: string };
+  proposedRestorationAt: string; decisionRationale?: string; proposedBy?: { _id: string; name: string };
   affectedServices: Array<{ serviceImpactId: string; serviceName: string; region: string; affectedSubscribers: number }>;
 };
 const API = `${import.meta.env.VITE_API_URL ?? "http://localhost:4000"}/api/v1`;
@@ -14,7 +14,7 @@ async function request<T>(path: string, token: string, init: RequestInit = {}): 
   if (!response.ok) throw new Error(data.error?.message ?? data.error?.code ?? "Request failed");
   return data;
 }
-export function RestorationReviewWorkspace({ token, incidents }: { token: string; incidents: Incident[] }) {
+export function RestorationReviewWorkspace({ token, incidents, userId }: { token: string; incidents: Incident[]; userId: string }) {
   const [items, setItems] = useState<Review[]>([]);
   const [incidentId, setIncidentId] = useState("");
   const [observations, setObservations] = useState("");
@@ -60,17 +60,17 @@ export function RestorationReviewWorkspace({ token, incidents }: { token: string
     </form>
     {error && <p className="error" role="alert">{error}</p>}
     <div className="data-list">{items.map(item => {
-      const proposerId = typeof item.proposedBy === "object" ? item.proposedBy?.name : item.proposedBy;
+      const proposer = typeof item.proposedBy === "object" ? item.proposedBy : undefined;
       return <article className="data-row" key={item._id}>
         <div className="data-main"><strong>{typeof item.incidentId === "object" ? item.incidentId.incidentNumber : "Incident"} · {item.status.replaceAll("_", " ")}</strong>
           <small>{item.affectedServices.map(s => `${s.serviceName} (${s.region})`).join(", ")}</small>
-          <small>Proposed {new Date(item.proposedRestorationAt).toLocaleString()} · {proposerId ?? "Operator"}</small>
+          <small>Proposed {new Date(item.proposedRestorationAt).toLocaleString()} · {proposer?.name ?? "Operator"}</small>
           <p>{item.operatorObservations}</p>{item.decisionRationale && <small>Decision: {item.decisionRationale}</small>}
         </div>
         {item.status === "pending" && <div className="form-panel">
           <select aria-label="Review decision" value={decision[item._id] ?? "approve"} onChange={e => setDecision({ ...decision, [item._id]: e.target.value })}><option value="approve">Approve</option><option value="reject">Reject</option><option value="request_rework">Request rework</option></select>
           <input aria-label="Decision rationale" minLength={8} maxLength={2000} value={rationale[item._id] ?? ""} onChange={e => setRationale({ ...rationale, [item._id]: e.target.value })} placeholder="Decision rationale (8+ characters)" />
-          <button disabled={busy || (rationale[item._id] ?? "").trim().length < 8} onClick={() => void decide(item._id)}>Record decision</button>
+          <button disabled={busy || proposer?._id === userId || (rationale[item._id] ?? "").trim().length < 8} onClick={() => void decide(item._id)}>{proposer?._id === userId ? "Awaiting independent reviewer" : "Record decision"}</button>
         </div>}
       </article>;
     })}{items.length === 0 && <p className="empty">No restoration reviews have been submitted.</p>}</div>
