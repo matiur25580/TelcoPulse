@@ -72,7 +72,7 @@ slaRemediationsRouter.patch("/:id/progress",allowRoles("owner","admin","operator
  const updated=await SlaRemediation.findOneAndUpdate({_id:item._id,organizationId:request.auth!.organizationId,status:previous,...(["owner","admin"].includes(request.auth!.role)?{}:{ownerId:actor})},{$set:update,$inc:{eventSequence:1}},{new:true,runValidators:true});
  if(!updated){response.status(409).json({error:{code:"CONCURRENT_UPDATE",message:"Remediation changed before progress could be recorded"}});return;}
  await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:next==="in_progress"?"started":"submitted_for_verification",fromStatus:previous,toStatus:next,actorId:actor,note:next==="submitted_for_verification"?updated.completionSummary:"Work started",sequence:updated.eventSequence});
- await recordAudit({organizationId:item.organizationId.toString(),actorId,action:"sla_remediation.progress_updated",entityType:"SlaRemediation",entityId:item._id,metadata:{status:next}});
+ await recordAudit({organizationId:item.organizationId.toString(),actorId:actor,action:"sla_remediation.progress_updated",entityType:"SlaRemediation",entityId:item._id,metadata:{status:next}});
  response.json({item:updated});
 }));
 slaRemediationsRouter.patch("/:id/verification",allowRoles("owner","admin"),asyncHandler(async(request,response)=>{
