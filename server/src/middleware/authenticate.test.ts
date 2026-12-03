@@ -3,10 +3,10 @@ import type { Request, Response, NextFunction } from "express";
 
 const mocks = vi.hoisted(() => ({ verify: vi.fn(), findOne: vi.fn() }));
 vi.mock("jsonwebtoken", () => ({ default: { verify: mocks.verify } }));
-vi.mock("../src/config/env.js", () => ({ env: { JWT_SECRET: "test-secret" } }));
-vi.mock("../src/models/User.js", () => ({ User: { findOne: mocks.findOne } }));
+vi.mock("../config/env.js", () => ({ env: { JWT_SECRET: "test-secret" } }));
+vi.mock("../models/User.js", () => ({ User: { findOne: mocks.findOne } }));
 
-import { authenticate } from "../src/middleware/authenticate.js";
+import { authenticate } from "./authenticate.js";
 
 function context() {
   return {
