@@ -18,9 +18,16 @@ export const authenticate = asyncHandler(async (request: Request, response: Resp
     return;
   }
 
+  let decoded: jwt.JwtPayload & TokenPayload;
   try {
-    const decoded = jwt.verify(token, env.JWT_SECRET, { issuer: "telcopulse-api", audience: "telcopulse-web" }) as jwt.JwtPayload & TokenPayload;
+    decoded = jwt.verify(token, env.JWT_SECRET, { issuer: "telcopulse-api", audience: "telcopulse-web" }) as jwt.JwtPayload & TokenPayload;
     if (!decoded.sub || !decoded.organizationId) throw new Error("Invalid token claims");
+  } catch {
+    response.status(401).json({ error: { code: "INVALID_TOKEN", message: "The access token is invalid or expired" } });
+    return;
+  }
+
+  try {
     const user = await User.findOne({
       _id: decoded.sub,
       organizationId: decoded.organizationId,
@@ -37,8 +44,8 @@ export const authenticate = asyncHandler(async (request: Request, response: Resp
       role: user.role as UserRole
     } satisfies AuthContext;
     next();
-  } catch {
-    response.status(401).json({ error: { code: "INVALID_TOKEN", message: "The access token is invalid or expired" } });
+  } catch (error) {
+    next(error);
   }
 });
 
