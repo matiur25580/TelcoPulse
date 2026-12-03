@@ -14,7 +14,7 @@ async function request<T>(path: string, token: string, init: RequestInit = {}): 
   if (!response.ok) throw new Error(data.error?.message ?? data.error?.code ?? "Request failed");
   return data;
 }
-export function RestorationReviewWorkspace({ token, incidents, userId }: { token: string; incidents: Incident[]; userId: string }) {
+export function RestorationReviewWorkspace({ token, incidents }: { token: string; incidents: Incident[] }) {
   const [items, setItems] = useState<Review[]>([]);
   const [incidentId, setIncidentId] = useState("");
   const [observations, setObservations] = useState("");
@@ -70,7 +70,7 @@ export function RestorationReviewWorkspace({ token, incidents, userId }: { token
         {item.status === "pending" && <div className="form-panel">
           <select aria-label="Review decision" value={decision[item._id] ?? "approve"} onChange={e => setDecision({ ...decision, [item._id]: e.target.value })}><option value="approve">Approve</option><option value="reject">Reject</option><option value="request_rework">Request rework</option></select>
           <input aria-label="Decision rationale" minLength={8} maxLength={2000} value={rationale[item._id] ?? ""} onChange={e => setRationale({ ...rationale, [item._id]: e.target.value })} placeholder="Decision rationale (8+ characters)" />
-          <button disabled={busy || (item.proposedBy && typeof item.proposedBy === "object" && item.proposedBy.name === userId) || (rationale[item._id] ?? "").trim().length < 8} onClick={() => void decide(item._id)}>Record decision</button>
+          <button disabled={busy || (rationale[item._id] ?? "").trim().length < 8} onClick={() => void decide(item._id)}>Record decision</button>
         </div>}
       </article>;
     })}{items.length === 0 && <p className="empty">No restoration reviews have been submitted.</p>}</div>
