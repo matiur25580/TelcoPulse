@@ -1,0 +1,7 @@
+import {describe,it,expect} from "vitest";
+import {canTransitionRemediation,canDecideRemediation,hasRemediationSubmission} from "./slaRemediation.js";
+describe("SLA remediation governance",()=>{
+ it("allows only the defined review and execution transitions",()=>{expect(canTransitionRemediation("proposed","approved")).toBe(true);expect(canTransitionRemediation("proposed","in_progress")).toBe(false);expect(canTransitionRemediation("submitted_for_verification","verified")).toBe(true);expect(canTransitionRemediation("verified","in_progress")).toBe(false);expect(canTransitionRemediation("rework_required","in_progress")).toBe(true);});
+ it("prevents requesters from approving their own remediation",()=>{expect(canDecideRemediation({status:"proposed",requestedBy:"u1",actorId:"u2"})).toBe(true);expect(canDecideRemediation({status:"proposed",requestedBy:"u1",actorId:"u1"})).toBe(false);expect(canDecideRemediation({status:"approved",requestedBy:"u1",actorId:"u2"})).toBe(false);});
+ it("requires a meaningful completion summary and secure evidence reference before verification",()=>{expect(hasRemediationSubmission({summary:"Replaced the failed optical module and validated service recovery.",evidenceReferences:["vault://telcopulse/evidence/change-1"]})).toBe(true);expect(hasRemediationSubmission({summary:"Done",evidenceReferences:[]})).toBe(false);expect(hasRemediationSubmission({summary:"Completed corrective work and validated affected service recovery.",evidenceReferences:["http://unsafe.example/evidence"]})).toBe(false);});
+});

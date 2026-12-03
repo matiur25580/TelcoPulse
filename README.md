@@ -67,3 +67,6 @@ See [docs/API.md](docs/API.md) for authentication, roles, endpoints, lifecycle r
 ## Security and operational boundaries
 
 The authenticated server-side user record is the source of tenant scope. Client-supplied organization identifiers are never trusted. Access tokens expire after eight hours; the starter browser client keeps them in memory rather than persistent browser storage. Technician schedules are checked at application level against existing assigned/in-progress work; strict multi-writer scheduling guarantees would require a transaction/locking strategy. Configure secrets and infrastructure securely before production use. Production deployment remains operator-controlled.
+
+
+- **M11 — SLA breach remediation governance:** tenant-scoped corrective-action plans linked to incidents and optional service impacts/work orders, independent approval, assigned-owner progress, evidence-backed completion, separation-of-duties verification, append-only lifecycle events and audit history. This is an operator workflow, not automated network repair or a customer notification system.

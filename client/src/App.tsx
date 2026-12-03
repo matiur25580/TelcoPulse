@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { NetworkChangeWorkspace } from "./NetworkChangeWorkspace.js";
 import { ServiceIntelligenceWorkspace } from "./ServiceIntelligenceWorkspace.js";
 import { ReliabilityWorkspace } from "./ReliabilityWorkspace.js";
+import { SlaRemediationWorkspace } from "./SlaRemediationWorkspace.js";
 
 const API = `${import.meta.env.VITE_API_URL ?? "http://localhost:4000"}/api/v1`;
 
@@ -257,6 +258,7 @@ export default function App() {
         <NetworkChangeWorkspace token={token} assets={assets} />
         <ServiceIntelligenceWorkspace token={token} assets={assets} incidents={incidents} />
         <ReliabilityWorkspace token={token} incidents={incidents} />
+        <SlaRemediationWorkspace token={token} incidents={incidents} owners={technicians} userId={user?.id ?? ""} role={user?.role ?? "viewer"} />
         <footer className="workspace-footer">TelcoPulse · Operational visibility for resilient networks</footer>
       </section>
     </main>
