@@ -1,0 +1,86 @@
+import {Router} from "express";
+import {Types} from "mongoose";
+import {z} from "zod";
+import {SlaRemediation} from "../models/SlaRemediation.js";
+import {SlaRemediationEvent} from "../models/SlaRemediationEvent.js";
+import {Incident} from "../models/Incident.js";
+import {ServiceImpact} from "../models/ServiceImpact.js";
+import {WorkOrder} from "../models/WorkOrder.js";
+import {User} from "../models/User.js";
+import {recordAudit} from "../services/audit.js";
+import {canTransitionRemediation,canDecideRemediation,hasRemediationSubmission,type RemediationStatus} from "../services/slaRemediation.js";
+import {authenticate,allowRoles} from "../middleware/authenticate.js";
+import {asyncHandler} from "../utils/asyncHandler.js";
+import {createReference} from "../utils/identifiers.js";
+export const slaRemediationsRouter=Router();slaRemediationsRouter.use(authenticate);
+async function appendEvent(input:{organizationId:string;remediationId:Types.ObjectId;remediationNumber:string;action:"created"|"approved"|"rejected"|"started"|"submitted_for_verification"|"verified"|"rework_required";fromStatus:string|null;toStatus:string;actorId:string;note?:string}){
+ const sequence=await SlaRemediationEvent.countDocuments({organizationId:input.organizationId,remediationId:input.remediationId})+1;
+ await SlaRemediationEvent.create({...input,sequence,occurredAt:new Date()});
+}
+const createSchema=z.object({
+ incidentId:z.string().refine(Types.ObjectId.isValid),serviceImpactId:z.string().refine(Types.ObjectId.isValid).optional(),workOrderId:z.string().refine(Types.ObjectId.isValid).optional(),
+ title:z.string().trim().min(4).max(180),rationale:z.string().trim().min(10).max(2000),rootCauseSummary:z.string().trim().min(10).max(3000),
+ correctiveActions:z.array(z.string().trim().min(5).max(500)).min(1).max(15),ownerId:z.string().refine(Types.ObjectId.isValid),dueAt:z.coerce.date(),priority:z.enum(["low","normal","high","urgent"]).default("normal")
+});
+slaRemediationsRouter.get("/",asyncHandler(async(request,response)=>{
+ const parsed=z.object({status:z.enum(["proposed","approved","rejected","in_progress","submitted_for_verification","verified","rework_required"]).optional(),incidentId:z.string().refine(Types.ObjectId.isValid).optional(),page:z.coerce.number().int().min(1).default(1),pageSize:z.coerce.number().int().min(1).max(100).default(20)}).safeParse(request.query);
+ if(!parsed.success){response.status(400).json({error:{code:"VALIDATION_ERROR",message:"Remediation filters are invalid"}});return;}
+ const filter:Record<string,unknown>={organizationId:request.auth!.organizationId};if(parsed.data.status)filter.status=parsed.data.status;if(parsed.data.incidentId)filter.incidentId=parsed.data.incidentId;
+ const [items,total]=await Promise.all([SlaRemediation.find(filter).sort({dueAt:1,createdAt:-1}).skip((parsed.data.page-1)*parsed.data.pageSize).limit(parsed.data.pageSize).populate("incidentId","incidentNumber title severity status").populate("ownerId","name email").populate("requestedBy","name").lean(),SlaRemediation.countDocuments(filter)]);
+ response.json({items,pagination:{page:parsed.data.page,pageSize:parsed.data.pageSize,total,pages:Math.ceil(total/parsed.data.pageSize)}});
+}));
+slaRemediationsRouter.get("/:id/events",asyncHandler(async(request,response)=>{
+ if(!Types.ObjectId.isValid(String(request.params.id))){response.status(400).json({error:{code:"INVALID_ID",message:"Remediation id is invalid"}});return;}
+ const item=await SlaRemediation.findOne({_id:request.params.id,organizationId:request.auth!.organizationId}).select("_id");if(!item){response.status(404).json({error:{code:"REMEDIATION_NOT_FOUND",message:"Remediation record not found"}});return;}
+ const events=await SlaRemediationEvent.find({organizationId:request.auth!.organizationId,remediationId:item._id}).sort({sequence:1}).populate("actorId","name").lean();response.json({events});
+}));
+slaRemediationsRouter.post("/",allowRoles("owner","admin","operator"),asyncHandler(async(request,response)=>{
+ const parsed=createSchema.safeParse(request.body);if(!parsed.success){response.status(400).json({error:{code:"VALIDATION_ERROR",details:parsed.error.flatten()}});return;}
+ const org=request.auth!.organizationId;const data=parsed.data;
+ if(data.dueAt<=new Date()){response.status(400).json({error:{code:"INVALID_DUE_DATE",message:"Remediation due date must be in the future"}});return;}
+ const [incident,owner,impact,workOrder]=await Promise.all([
+ Incident.findOne({_id:data.incidentId,organizationId:org}).select("_id").lean(),
+ User.findOne({_id:data.ownerId,organizationId:org,active:true}).select("_id").lean(),
+ data.serviceImpactId?ServiceImpact.findOne({_id:data.serviceImpactId,incidentId:data.incidentId,organizationId:org}).select("_id").lean():Promise.resolve(null),
+ data.workOrderId?WorkOrder.findOne({_id:data.workOrderId,incidentId:data.incidentId,organizationId:org}).select("_id").lean():Promise.resolve(null)
+ ]);
+ if(!incident||!owner||(data.serviceImpactId&&!impact)||(data.workOrderId&&!workOrder)){response.status(400).json({error:{code:"INVALID_REFERENCE_SCOPE",message:"Incident, owner and optional linked service impact/work order must be active and belong to this organization and incident"}});return;}
+ const item=await SlaRemediation.create({...data,remediationNumber:createReference("SRA"),organizationId:org,requestedBy:request.auth!.userId,status:"proposed"});
+ await appendEvent({organizationId:org,remediationId:item._id,remediationNumber:item.remediationNumber,action:"created",fromStatus:null,toStatus:"proposed",actorId:request.auth!.userId,note:"Remediation proposed"});
+ await recordAudit({organizationId:org,actorId:request.auth!.userId,action:"sla_remediation.created",entityType:"SlaRemediation",entityId:item._id,metadata:{remediationNumber:item.remediationNumber,incidentId:item.incidentId.toString(),ownerId:item.ownerId.toString()}});
+ response.status(201).json({item});
+}));
+slaRemediationsRouter.patch("/:id/decision",allowRoles("owner","admin"),asyncHandler(async(request,response)=>{
+ if(!Types.ObjectId.isValid(String(request.params.id))){response.status(400).json({error:{code:"INVALID_ID",message:"Remediation id is invalid"}});return;}
+ const parsed=z.object({decision:z.enum(["approved","rejected"]),note:z.string().trim().min(10).max(1000)}).safeParse(request.body);if(!parsed.success){response.status(400).json({error:{code:"VALIDATION_ERROR",details:parsed.error.flatten()}});return;}
+ const item=await SlaRemediation.findOne({_id:request.params.id,organizationId:request.auth!.organizationId});if(!item){response.status(404).json({error:{code:"REMEDIATION_NOT_FOUND",message:"Remediation record not found"}});return;}
+ if(!canDecideRemediation({status:item.status as RemediationStatus,requestedBy:item.requestedBy.toString(),actorId:request.auth!.userId})){response.status(409).json({error:{code:"DECISION_NOT_ALLOWED",message:"Only an independent reviewer may decide a proposed remediation"}});return;}
+ const previous=item.status;if(!canTransitionRemediation(previous as RemediationStatus,parsed.data.decision)){response.status(409).json({error:{code:"INVALID_TRANSITION",message:"Decision transition is not permitted"}});return;}
+ item.status=parsed.data.decision;item.decisionBy=new Types.ObjectId(request.auth!.userId);item.decisionAt=new Date();item.decisionNote=parsed.data.note;await item.save();
+ await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:parsed.data.decision,fromStatus:previous,toStatus:item.status,actorId:request.auth!.userId,note:parsed.data.note});
+ await recordAudit({organizationId:item.organizationId.toString(),actorId:request.auth!.userId,action:"sla_remediation.decision_recorded",entityType:"SlaRemediation",entityId:item._id,metadata:{status:item.status}});
+ response.json({item});
+}));
+slaRemediationsRouter.patch("/:id/progress",allowRoles("owner","admin","operator"),asyncHandler(async(request,response)=>{
+ if(!Types.ObjectId.isValid(String(request.params.id))){response.status(400).json({error:{code:"INVALID_ID",message:"Remediation id is invalid"}});return;}
+ const parsed=z.object({status:z.enum(["in_progress","submitted_for_verification"]),completionSummary:z.string().trim().max(3000).optional(),evidenceReferences:z.array(z.string().trim().min(8).max(500)).max(10).optional()}).safeParse(request.body);if(!parsed.success){response.status(400).json({error:{code:"VALIDATION_ERROR",details:parsed.error.flatten()}});return;}
+ const item=await SlaRemediation.findOne({_id:request.params.id,organizationId:request.auth!.organizationId});if(!item){response.status(404).json({error:{code:"REMEDIATION_NOT_FOUND",message:"Remediation record not found"}});return;}
+ const actor=request.auth!.userId;if(!["owner","admin"].includes(request.auth!.role)&&item.ownerId.toString()!==actor){response.status(403).json({error:{code:"FORBIDDEN",message:"Only the assigned owner or an administrator may update progress"}});return;}
+ const next=parsed.data.status as RemediationStatus;if(!canTransitionRemediation(item.status as RemediationStatus,next)){response.status(409).json({error:{code:"INVALID_TRANSITION",message:"Progress transition is not permitted"}});return;}
+ if(next==="submitted_for_verification"&&!hasRemediationSubmission({summary:parsed.data.completionSummary??"",evidenceReferences:parsed.data.evidenceReferences??[]})){response.status(400).json({error:{code:"SUBMISSION_EVIDENCE_REQUIRED",message:"Provide a completion summary and at least one secure evidence reference before review"}});return;}
+ const previous=item.status;item.status=next;if(next==="submitted_for_verification"){item.completionSummary=parsed.data.completionSummary!;item.evidenceReferences=parsed.data.evidenceReferences!;item.submittedAt=new Date();}await item.save();
+ await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:next==="in_progress"?"started":"submitted_for_verification",fromStatus:previous,toStatus:next,actorId,note:next==="submitted_for_verification"?item.completionSummary:"Work started"});
+ await recordAudit({organizationId:item.organizationId.toString(),actorId,action:"sla_remediation.progress_updated",entityType:"SlaRemediation",entityId:item._id,metadata:{status:next}});
+ response.json({item});
+}));
+slaRemediationsRouter.patch("/:id/verification",allowRoles("owner","admin"),asyncHandler(async(request,response)=>{
+ if(!Types.ObjectId.isValid(String(request.params.id))){response.status(400).json({error:{code:"INVALID_ID",message:"Remediation id is invalid"}});return;}
+ const parsed=z.object({decision:z.enum(["verified","rework_required"]),note:z.string().trim().min(20).max(1000)}).safeParse(request.body);if(!parsed.success){response.status(400).json({error:{code:"VALIDATION_ERROR",details:parsed.error.flatten()}});return;}
+ const item=await SlaRemediation.findOne({_id:request.params.id,organizationId:request.auth!.organizationId});if(!item){response.status(404).json({error:{code:"REMEDIATION_NOT_FOUND",message:"Remediation record not found"}});return;}
+ if(item.status!=="submitted_for_verification"){response.status(409).json({error:{code:"VERIFICATION_NOT_READY",message:"Only submitted remediation can be verified"}});return;}
+ if(item.requestedBy.toString()===request.auth!.userId||item.ownerId.toString()===request.auth!.userId){response.status(403).json({error:{code:"SEPARATION_OF_DUTIES",message:"Requester and assigned owner cannot verify their own remediation"}});return;}
+ const previous=item.status;item.status=parsed.data.decision;item.verifiedBy=new Types.ObjectId(request.auth!.userId);item.verifiedAt=new Date();item.verificationNote=parsed.data.note;await item.save();
+ await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:parsed.data.decision,fromStatus:previous,toStatus:item.status,actorId:request.auth!.userId,note:parsed.data.note});
+ await recordAudit({organizationId:item.organizationId.toString(),actorId:request.auth!.userId,action:"sla_remediation.verified",entityType:"SlaRemediation",entityId:item._id,metadata:{status:item.status}});
+ response.json({item});
+}));
