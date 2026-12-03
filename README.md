@@ -70,3 +70,42 @@ The authenticated server-side user record is the source of tenant scope. Client-
 
 
 - **M11 — SLA breach remediation governance:** tenant-scoped corrective-action plans linked to incidents and optional service impacts/work orders, independent approval, assigned-owner progress, evidence-backed completion, separation-of-duties verification, append-only lifecycle events and audit history. This is an operator workflow, not automated network repair or a customer notification system.
+
+---
+
+## Product brief and intended users
+TelcoPulse is built for network operations leaders, NOC engineers, service assurance teams, field dispatchers and telecom reliability analysts. A tenant-scoped command workspace for network assets, incidents, SLA response, technician dispatch, topology dependencies, change control, problems, service impacts and reliability scorecards.
+
+## Enterprise capability map
+- Network asset and service inventory with incident lifecycle and severity-derived targets.
+- Technician dispatch, scheduled work windows and assignment conflict checks.
+- Network topology, dependency blast-radius analysis and audited change control.
+- Problem management, service-impact records and incident communication drafts.
+- Bounded reliability scorecards with explicit measurement limitations.
+
+## Architecture and quality
+The repository uses a TypeScript MERN architecture with React/Vite, Express APIs and MongoDB/Mongoose. Keep authorization server-side, validate all input, use bounded pagination, preserve actor-attributed history and document the provenance of derived metrics. Run `npm run typecheck`, `npm test` and `npm run build` where defined; verify CI on the review branch.
+
+## Security and operational boundaries
+Tenant scope must come from authenticated membership, not client-supplied organization identifiers. Apply least privilege, protect secrets, use HTTPS, backups, observability and independent domain/security review before production. Operational metrics depend on the completeness and quality of recorded data; do not imply live integrations, certified measurements or autonomous safety decisions unless explicitly implemented and validated.
+
+## Illustrative dashboard gallery
+The following 12 vertically arranged panels are **illustrative dashboard mockups** with fictional sites, incidents and metrics. They are not captured production screens or live network feeds.
+
+![TelcoPulse twelve illustrative dashboard screens](docs/assets/dashboard-gallery.svg)
+
+1. **Network operations overview** — Network health, active incidents and operational workload.
+2. **Site and cell registry** — Sites, cells, radios and lifecycle status.
+3. **Network topology explorer** — Linked network elements and dependency visibility.
+4. **Coverage and capacity planning** — Coverage gaps, utilization and capacity planning inputs.
+5. **Outage incident command** — Incident severity, affected areas and restoration timeline.
+6. **Field maintenance work orders** — Assigned maintenance, execution evidence and review.
+7. **Service quality monitoring** — Operator-recorded availability and quality indicators.
+8. **Customer impact analysis** — Affected service areas and customer-impact estimates.
+9. **Change and rollout calendar** — Planned changes, approvals and maintenance windows.
+10. **Asset lifecycle management** — Equipment inventory, warranty and lifecycle history.
+11. **SLA and performance intelligence** — Coverage-aware availability and SLA trend reporting.
+12. **Audit and access governance** — Tenant roles, change approvals and immutable audit events.
+
+## Roadmap and production readiness
+The milestone sections above remain the source of truth for delivered functionality. Further integrations, automated notifications, external data adapters, enhanced concurrency, resilience testing and independent domain validation should be treated as future work until implemented and verified.
