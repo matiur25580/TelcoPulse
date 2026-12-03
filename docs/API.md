@@ -212,3 +212,12 @@ All routes require a bearer access token and derive organization scope from the 
 | GET | `/api/v1/sla-remediations/:id/events` | Append-only ordered lifecycle history |
 
 Completion evidence references must use HTTPS or an approved `vault://` pointer; no file bytes are uploaded or served. Requesters cannot approve their own proposal, and neither requester nor assigned owner can verify completion. See `docs/m11-sla-remediation-governance.md` for lifecycle and boundaries.
+
+
+## SLA remediation oversight intelligence (M12)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/sla-remediation-oversight` | Tenant-scoped remediation lifecycle summary and up to 50 oldest overdue open plans |
+
+The response includes an `asOf` timestamp, a fixed seven-day due-soon window, counts for proposed/active/awaiting-verification/verified/rejected plans, and overdue/due-soon counts. The overdue list is sorted by persisted due date and capped at 50; aggregate counts are calculated separately across all tenant records. Only verified and rejected states are terminal for due-date classification. The endpoint derives organization scope from the authenticated identity and does not accept a client organization identifier. The due-soon window is an operational display classification, not a contractual SLA or inferred deadline. This endpoint does not establish network restoration or measured SLA recovery. See `docs/m12-sla-remediation-oversight-intelligence.md`.
