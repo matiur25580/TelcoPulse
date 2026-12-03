@@ -109,3 +109,6 @@ The following 12 vertically arranged panels are **illustrative dashboard mockups
 
 ## Roadmap and production readiness
 The milestone sections above remain the source of truth for delivered functionality. Further integrations, automated notifications, external data adapters, enhanced concurrency, resilience testing and independent domain validation should be treated as future work until implemented and verified.
+
+
+- **M12 — SLA remediation oversight intelligence:** tenant-scoped oversight summary of remediation lifecycle counts, overdue open work and items due within a seven-day display window. Uses persisted due dates and server time; it does not infer SLA deadlines or service recovery.
