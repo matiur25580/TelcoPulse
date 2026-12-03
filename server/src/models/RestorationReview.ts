@@ -13,15 +13,15 @@ const affectedServiceSchema = new Schema({
 }, { _id: false });
 
 const restorationReviewSchema = new Schema({
-  organizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true, index: true },
-  incidentId: { type: Schema.Types.ObjectId, ref: "Incident", required: true },
-  affectedServices: { type: [affectedServiceSchema], required: true, validate: (items: unknown[]) => items.length > 0 },
-  proposedRestorationAt: { type: Date, required: true },
-  operatorObservations: { type: String, required: true, trim: true, minlength: 8, maxlength: 3000 },
+  organizationId: { type: Schema.Types.ObjectId, ref: "Organization", required: true, immutable: true, index: true },
+  incidentId: { type: Schema.Types.ObjectId, ref: "Incident", required: true, immutable: true },
+  affectedServices: { type: [affectedServiceSchema], required: true, immutable: true, validate: (items: unknown[]) => items.length > 0 },
+  proposedRestorationAt: { type: Date, required: true, immutable: true },
+  operatorObservations: { type: String, required: true, immutable: true, trim: true, minlength: 8, maxlength: 3000 },
   evidenceReferences: { type: [evidenceReferenceSchema], default: [], validate: (items: unknown[]) => items.length <= 20 },
   status: { type: String, enum: ["pending", "approved", "rejected", "rework_required"], default: "pending", required: true },
   decisionRationale: { type: String, trim: true, maxlength: 2000 },
-  proposedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+  proposedBy: { type: Schema.Types.ObjectId, ref: "User", required: true, immutable: true },
   reviewedBy: { type: Schema.Types.ObjectId, ref: "User" },
   reviewedAt: Date
 }, { timestamps: true, optimisticConcurrency: true });
