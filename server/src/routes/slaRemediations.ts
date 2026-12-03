@@ -13,9 +13,8 @@ import {authenticate,allowRoles} from "../middleware/authenticate.js";
 import {asyncHandler} from "../utils/asyncHandler.js";
 import {createReference} from "../utils/identifiers.js";
 export const slaRemediationsRouter=Router();slaRemediationsRouter.use(authenticate);
-async function appendEvent(input:{organizationId:string;remediationId:Types.ObjectId;remediationNumber:string;action:"created"|"approved"|"rejected"|"started"|"submitted_for_verification"|"verified"|"rework_required";fromStatus:string|null;toStatus:string;actorId:string;note?:string}){
- const sequence=await SlaRemediationEvent.countDocuments({organizationId:input.organizationId,remediationId:input.remediationId})+1;
- await SlaRemediationEvent.create({...input,sequence,occurredAt:new Date()});
+async function appendEvent(input:{organizationId:string;remediationId:Types.ObjectId;remediationNumber:string;action:"created"|"approved"|"rejected"|"started"|"submitted_for_verification"|"verified"|"rework_required";fromStatus:string|null;toStatus:string;actorId:string;note?:string;sequence:number}){
+ await SlaRemediationEvent.create({...input,occurredAt:new Date()});
 }
 const createSchema=z.object({
  incidentId:z.string().refine(Types.ObjectId.isValid),serviceImpactId:z.string().refine(Types.ObjectId.isValid).optional(),workOrderId:z.string().refine(Types.ObjectId.isValid).optional(),
@@ -45,8 +44,8 @@ slaRemediationsRouter.post("/",allowRoles("owner","admin","operator"),asyncHandl
  data.workOrderId?WorkOrder.findOne({_id:data.workOrderId,incidentId:data.incidentId,organizationId:org}).select("_id").lean():Promise.resolve(null)
  ]);
  if(!incident||!owner||(data.serviceImpactId&&!impact)||(data.workOrderId&&!workOrder)){response.status(400).json({error:{code:"INVALID_REFERENCE_SCOPE",message:"Incident, owner and optional linked service impact/work order must be active and belong to this organization and incident"}});return;}
- const item=await SlaRemediation.create({...data,remediationNumber:createReference("SRA"),organizationId:org,requestedBy:request.auth!.userId,status:"proposed"});
- await appendEvent({organizationId:org,remediationId:item._id,remediationNumber:item.remediationNumber,action:"created",fromStatus:null,toStatus:"proposed",actorId:request.auth!.userId,note:"Remediation proposed"});
+ const item=await SlaRemediation.create({...data,remediationNumber:createReference("SRA"),organizationId:org,requestedBy:request.auth!.userId,status:"proposed",eventSequence:1});
+ await appendEvent({organizationId:org,remediationId:item._id,remediationNumber:item.remediationNumber,action:"created",fromStatus:null,toStatus:"proposed",actorId:request.auth!.userId,note:"Remediation proposed",sequence:1});
  await recordAudit({organizationId:org,actorId:request.auth!.userId,action:"sla_remediation.created",entityType:"SlaRemediation",entityId:item._id,metadata:{remediationNumber:item.remediationNumber,incidentId:item.incidentId.toString(),ownerId:item.ownerId.toString()}});
  response.status(201).json({item});
 }));
@@ -56,10 +55,11 @@ slaRemediationsRouter.patch("/:id/decision",allowRoles("owner","admin"),asyncHan
  const item=await SlaRemediation.findOne({_id:request.params.id,organizationId:request.auth!.organizationId});if(!item){response.status(404).json({error:{code:"REMEDIATION_NOT_FOUND",message:"Remediation record not found"}});return;}
  if(!canDecideRemediation({status:item.status as RemediationStatus,requestedBy:item.requestedBy.toString(),actorId:request.auth!.userId})){response.status(409).json({error:{code:"DECISION_NOT_ALLOWED",message:"Only an independent reviewer may decide a proposed remediation"}});return;}
  const previous=item.status;if(!canTransitionRemediation(previous as RemediationStatus,parsed.data.decision)){response.status(409).json({error:{code:"INVALID_TRANSITION",message:"Decision transition is not permitted"}});return;}
- item.status=parsed.data.decision;item.decisionBy=new Types.ObjectId(request.auth!.userId);item.decisionAt=new Date();item.decisionNote=parsed.data.note;await item.save();
- await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:parsed.data.decision,fromStatus:previous,toStatus:item.status,actorId:request.auth!.userId,note:parsed.data.note});
+ const updated=await SlaRemediation.findOneAndUpdate({_id:item._id,organizationId:request.auth!.organizationId,status:"proposed",requestedBy:{$ne:request.auth!.userId}},{$set:{status:parsed.data.decision,decisionBy:new Types.ObjectId(request.auth!.userId),decisionAt:new Date(),decisionNote:parsed.data.note},$inc:{eventSequence:1}},{new:true,runValidators:true});
+ if(!updated){response.status(409).json({error:{code:"CONCURRENT_UPDATE",message:"Remediation changed before the decision could be recorded"}});return;}
+ await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:parsed.data.decision,fromStatus:previous,toStatus:updated.status,actorId:request.auth!.userId,note:parsed.data.note,sequence:updated.eventSequence});
  await recordAudit({organizationId:item.organizationId.toString(),actorId:request.auth!.userId,action:"sla_remediation.decision_recorded",entityType:"SlaRemediation",entityId:item._id,metadata:{status:item.status}});
- response.json({item});
+ response.json({item:updated});
 }));
 slaRemediationsRouter.patch("/:id/progress",allowRoles("owner","admin","operator"),asyncHandler(async(request,response)=>{
  if(!Types.ObjectId.isValid(String(request.params.id))){response.status(400).json({error:{code:"INVALID_ID",message:"Remediation id is invalid"}});return;}
@@ -68,10 +68,12 @@ slaRemediationsRouter.patch("/:id/progress",allowRoles("owner","admin","operator
  const actor=request.auth!.userId;if(!["owner","admin"].includes(request.auth!.role)&&item.ownerId.toString()!==actor){response.status(403).json({error:{code:"FORBIDDEN",message:"Only the assigned owner or an administrator may update progress"}});return;}
  const next=parsed.data.status as RemediationStatus;if(!canTransitionRemediation(item.status as RemediationStatus,next)){response.status(409).json({error:{code:"INVALID_TRANSITION",message:"Progress transition is not permitted"}});return;}
  if(next==="submitted_for_verification"&&!hasRemediationSubmission({summary:parsed.data.completionSummary??"",evidenceReferences:parsed.data.evidenceReferences??[]})){response.status(400).json({error:{code:"SUBMISSION_EVIDENCE_REQUIRED",message:"Provide a completion summary and at least one secure evidence reference before review"}});return;}
- const previous=item.status;item.status=next;if(next==="submitted_for_verification"){item.completionSummary=parsed.data.completionSummary!;item.evidenceReferences=parsed.data.evidenceReferences!;item.submittedAt=new Date();}await item.save();
- await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:next==="in_progress"?"started":"submitted_for_verification",fromStatus:previous,toStatus:next,actorId,note:next==="submitted_for_verification"?item.completionSummary:"Work started"});
+ const previous=item.status;const update:Record<string,unknown>={status:next};if(next==="submitted_for_verification"){update.completionSummary=parsed.data.completionSummary!;update.evidenceReferences=parsed.data.evidenceReferences!;update.submittedAt=new Date();}
+ const updated=await SlaRemediation.findOneAndUpdate({_id:item._id,organizationId:request.auth!.organizationId,status:previous,...(["owner","admin"].includes(request.auth!.role)?{}:{ownerId:actor})},{$set:update,$inc:{eventSequence:1}},{new:true,runValidators:true});
+ if(!updated){response.status(409).json({error:{code:"CONCURRENT_UPDATE",message:"Remediation changed before progress could be recorded"}});return;}
+ await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:next==="in_progress"?"started":"submitted_for_verification",fromStatus:previous,toStatus:next,actorId,note:next==="submitted_for_verification"?updated.completionSummary:"Work started",sequence:updated.eventSequence});
  await recordAudit({organizationId:item.organizationId.toString(),actorId,action:"sla_remediation.progress_updated",entityType:"SlaRemediation",entityId:item._id,metadata:{status:next}});
- response.json({item});
+ response.json({item:updated});
 }));
 slaRemediationsRouter.patch("/:id/verification",allowRoles("owner","admin"),asyncHandler(async(request,response)=>{
  if(!Types.ObjectId.isValid(String(request.params.id))){response.status(400).json({error:{code:"INVALID_ID",message:"Remediation id is invalid"}});return;}
@@ -79,8 +81,9 @@ slaRemediationsRouter.patch("/:id/verification",allowRoles("owner","admin"),asyn
  const item=await SlaRemediation.findOne({_id:request.params.id,organizationId:request.auth!.organizationId});if(!item){response.status(404).json({error:{code:"REMEDIATION_NOT_FOUND",message:"Remediation record not found"}});return;}
  if(item.status!=="submitted_for_verification"){response.status(409).json({error:{code:"VERIFICATION_NOT_READY",message:"Only submitted remediation can be verified"}});return;}
  if(item.requestedBy.toString()===request.auth!.userId||item.ownerId.toString()===request.auth!.userId){response.status(403).json({error:{code:"SEPARATION_OF_DUTIES",message:"Requester and assigned owner cannot verify their own remediation"}});return;}
- const previous=item.status;item.status=parsed.data.decision;item.verifiedBy=new Types.ObjectId(request.auth!.userId);item.verifiedAt=new Date();item.verificationNote=parsed.data.note;await item.save();
- await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:parsed.data.decision,fromStatus:previous,toStatus:item.status,actorId:request.auth!.userId,note:parsed.data.note});
+ const previous=item.status;const updated=await SlaRemediation.findOneAndUpdate({_id:item._id,organizationId:request.auth!.organizationId,status:"submitted_for_verification",requestedBy:{$ne:request.auth!.userId},ownerId:{$ne:request.auth!.userId}},{$set:{status:parsed.data.decision,verifiedBy:new Types.ObjectId(request.auth!.userId),verifiedAt:new Date(),verificationNote:parsed.data.note},$inc:{eventSequence:1}},{new:true,runValidators:true});
+ if(!updated){response.status(409).json({error:{code:"CONCURRENT_UPDATE",message:"Remediation changed before verification could be recorded"}});return;}
+ await appendEvent({organizationId:item.organizationId.toString(),remediationId:item._id,remediationNumber:item.remediationNumber,action:parsed.data.decision,fromStatus:previous,toStatus:updated.status,actorId:request.auth!.userId,note:parsed.data.note,sequence:updated.eventSequence});
  await recordAudit({organizationId:item.organizationId.toString(),actorId:request.auth!.userId,action:"sla_remediation.verified",entityType:"SlaRemediation",entityId:item._id,metadata:{status:item.status}});
- response.json({item});
+ response.json({item:updated});
 }));
