@@ -260,7 +260,7 @@ export default function App() {
         <ServiceIntelligenceWorkspace token={token} assets={assets} incidents={incidents} />
         <ReliabilityWorkspace token={token} incidents={incidents} />
         <SlaRemediationWorkspace token={token} incidents={incidents} owners={technicians} userId={user?.id ?? ""} role={user?.role ?? "viewer"} />
-        <RestorationReviewWorkspace token={token} incidents={incidents} />
+        <RestorationReviewWorkspace token={token} incidents={incidents} userId={user?.id ?? ""} />
         <footer className="workspace-footer">TelcoPulse · Operational visibility for resilient networks</footer>
       </section>
     </main>
