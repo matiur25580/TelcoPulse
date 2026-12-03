@@ -21,17 +21,6 @@ const createSchema=z.object({
  title:z.string().trim().min(4).max(180),rationale:z.string().trim().min(10).max(2000),rootCauseSummary:z.string().trim().min(10).max(3000),
  correctiveActions:z.array(z.string().trim().min(5).max(500)).min(1).max(15),ownerId:z.string().refine(Types.ObjectId.isValid),dueAt:z.coerce.date(),priority:z.enum(["low","normal","high","urgent"]).default("normal")
 });
-slaRemediationsRouter.get("/oversight",asyncHandler(async(request,response)=>{
- const now=new Date();const dueSoonUntil=new Date(now.getTime()+7*24*60*60*1000);const org=request.auth!.organizationId;
- const [summary,overdue]=await Promise.all([
-  SlaRemediation.aggregate([
-   {$match:{organizationId:new Types.ObjectId(org)}},
-   {$group:{_id:null,total:{$sum:1},proposed:{$sum:{$cond:[{$eq:["$status","proposed"]},1,0]}},active:{$sum:{$cond:[{$in:["$status",["approved","in_progress","rework_required"]]},1,0]}},awaitingVerification:{$sum:{$cond:[{$eq:["$status","submitted_for_verification"]},1,0]}},verified:{$sum:{$cond:[{$eq:["$status","verified"]},1,0]}},rejected:{$sum:{$cond:[{$eq:["$status","rejected"]},1,0]}},overdue:{$sum:{$cond:[{$and:[{$not:[{$in:["$status",["verified","rejected"]]}]},{$lt:["$dueAt",now]}]},1,0]}},dueSoon:{$sum:{$cond:[{$and:[{$not:[{$in:["$status",["verified","rejected"]]}]},{$gte:["$dueAt",now]},{$lte:["$dueAt",dueSoonUntil]}]},1,0]}}}}
-  ]),
-  SlaRemediation.find({organizationId:org,status:{$nin:["verified","rejected"]},dueAt:{$lt:now}}).sort({dueAt:1}).limit(50).select("remediationNumber title status priority dueAt incidentId ownerId").populate("incidentId","incidentNumber title").populate("ownerId","name").lean()
- ]);
- response.json({asOf:now.toISOString(),dueSoonWindowDays:7,summary:summary[0]??{total:0,proposed:0,active:0,awaitingVerification:0,verified:0,rejected:0,overdue:0,dueSoon:0},overdue:overdue.map(item=>({...item,overdueDays:Math.floor((now.getTime()-new Date(item.dueAt).getTime())/86400000)})),overdueListLimit:50});
-}));
 slaRemediationsRouter.get("/",asyncHandler(async(request,response)=>{
  const parsed=z.object({status:z.enum(["proposed","approved","rejected","in_progress","submitted_for_verification","verified","rework_required"]).optional(),incidentId:z.string().refine(Types.ObjectId.isValid).optional(),page:z.coerce.number().int().min(1).default(1),pageSize:z.coerce.number().int().min(1).max(100).default(20)}).safeParse(request.query);
  if(!parsed.success){response.status(400).json({error:{code:"VALIDATION_ERROR",message:"Remediation filters are invalid"}});return;}
