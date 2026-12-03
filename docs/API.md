@@ -196,3 +196,19 @@ Each update is linked to an incident in the authenticated organization and recor
 | GET | `/reliability/scorecard?from=2026-12-01T00:00:00.000Z&to=2027-01-01T00:00:00.000Z` | Tenant-scoped operational scorecard for a bounded period |
 
 The default period is the preceding 30 days; callers may request up to 366 days. The scorecard summarizes incident counts/severity, mean acknowledgement and resolution durations where timestamps exist, service-impact downtime and subscriber-minutes, problem backlog and completed change requests. Each source is capped at 1,000 records and the response exposes source counts plus truncation flags. It uses operator-recorded data and does not represent measured availability, contractual SLA certification, deduplicated customers or live telemetry.
+
+
+## SLA remediation governance (M11)
+
+All routes require a bearer access token and derive organization scope from the authenticated user.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/v1/sla-remediations` | Bounded paginated register; optional `status`, `incidentId`, `page`, `pageSize` filters |
+| POST | `/api/v1/sla-remediations` | Propose remediation linked to same-tenant incident, optional service impact/work order and active owner |
+| PATCH | `/api/v1/sla-remediations/:id/decision` | Owner/admin independent approval or rejection with reason |
+| PATCH | `/api/v1/sla-remediations/:id/progress` | Assigned owner/admin starts work or submits completion summary and evidence pointers |
+| PATCH | `/api/v1/sla-remediations/:id/verification` | Independent owner/admin verifies or requests rework |
+| GET | `/api/v1/sla-remediations/:id/events` | Append-only ordered lifecycle history |
+
+Completion evidence references must use HTTPS or an approved `vault://` pointer; no file bytes are uploaded or served. Requesters cannot approve their own proposal, and neither requester nor assigned owner can verify completion. See `docs/m11-sla-remediation-governance.md` for lifecycle and boundaries.
