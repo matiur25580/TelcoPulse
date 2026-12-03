@@ -113,6 +113,27 @@ incidentsRouter.patch("/:id/status", allowRoles("owner", "admin", "operator"), a
     response.status(404).json({ error: { code: "INCIDENT_NOT_FOUND", message: "Incident not found" } });
     return;
   }
+  if (parsed.data.status === "closed") {
+    const activeImpacts = await ServiceImpact.find({
+      organizationId: request.auth!.organizationId,
+      incidentId: incident._id,
+      status: "active"
+    }).distinct("_id");
+    if (activeImpacts.length > 0) {
+      const approvedImpactIds = await RestorationReview.distinct("affectedServices.serviceImpactId", {
+        organizationId: request.auth!.organizationId,
+        incidentId: incident._id,
+        status: "approved"
+      });
+      if (!hasCompleteRestorationCoverage(
+        activeImpacts.map((id) => id.toString()),
+        approvedImpactIds.map((id) => id.toString())
+      )) {
+        response.status(409).json({ error: { code: "RESTORATION_VERIFICATION_REQUIRED", message: "Every active service impact needs an approved restoration review before incident closure" } });
+        return;
+      }
+    }
+  }
   if (!canTransitionIncident(incident.status as IncidentStatus, parsed.data.status)) {
     response.status(409).json({ error: { code: "INVALID_STATUS_TRANSITION", message: `Cannot move an incident from ${incident.status} to ${parsed.data.status}` } });
     return;
