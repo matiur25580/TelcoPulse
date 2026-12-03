@@ -4,7 +4,7 @@
 Provide a bounded, tenant-scoped view of corrective-action plan accountability using the remediation's persisted due date and current governed workflow status. The endpoint identifies overdue open work, work due within seven days, execution workload and submissions awaiting independent verification.
 
 ## API
-- `GET /api/v1/sla-remediation-oversight` — returns an as-of timestamp, the fixed seven-day due-soon window, aggregate lifecycle counts and up to 50 oldest overdue open remediation records.
+- `GET /api/v1/sla-remediations/oversight` — returns an as-of timestamp, the fixed seven-day due-soon window, aggregate lifecycle counts and up to 50 oldest overdue open remediation records.
 - The endpoint requires authentication. Organization scope is derived exclusively from the authenticated server-side identity.
 - The response includes only a compact set of remediation fields and same-tenant populated incident/owner labels.
 
