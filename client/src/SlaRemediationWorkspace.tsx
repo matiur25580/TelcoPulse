@@ -34,7 +34,15 @@ export function SlaRemediationWorkspace({token,incidents,owners,userId,role}:{to
    </form>
    <div className="form-panel panel"><p className="eyebrow">CONTROLLED LIFECYCLE</p><h2>Governance queue</h2>
     <div className="metric-grid"><article className="metric"><span>PROPOSED</span><strong>{items.filter(x=>x.status==="proposed").length}</strong><small>Awaiting reviewer</small></article><article className="metric"><span>IN PROGRESS</span><strong>{items.filter(x=>x.status==="in_progress"||x.status==="rework_required").length}</strong><small>Assigned execution</small></article><article className="metric"><span>FOR VERIFICATION</span><strong>{items.filter(x=>x.status==="submitted_for_verification").length}</strong><small>Independent review</small></article><article className="metric"><span>VERIFIED</span><strong>{items.filter(x=>x.status==="verified").length}</strong><small>Closed with evidence</small></article></div>
-    <p className="security-note">Status reflects recorded workflow decisions, not live network health or automatically measured SLA recovery.</p>\n    {oversight&&<><div className="metric-grid" aria-label="Remediation due-date oversight"><article className="metric"><span>OVERDUE</span><strong>{oversight.summary.overdue}</strong><small>Open plans past recorded due date</small></article><article className="metric"><span>DUE IN 7 DAYS</span><strong>{oversight.summary.dueSoon}</strong><small>Upcoming recorded due dates</small></article></div><p className="security-note">Evaluated {new Date(oversight.asOf).toLocaleString()}. Overdue detail is limited to the 50 oldest open plans; counts include all tenant records.</p>{oversight.overdueItems.length>0&&<div className="data-list"><h3>Oldest overdue remediation plans</h3>{oversight.overdueItems.slice(0,5).map(x=><article className="dispatch-card" key={x._id}><strong>{x.title}</strong><small>{x.remediationNumber} · {x.overdueDays} whole days overdue · {x.status.replaceAll("_"," ")}</small></article>)}</div>}</>}</div>
+     <p className="security-note">Status reflects recorded workflow decisions, not live network health or automatically measured SLA recovery.</p>
+     {oversight && <>
+      <div className="metric-grid" aria-label="Remediation due-date oversight">
+       <article className="metric"><span>OVERDUE</span><strong>{oversight.summary.overdue}</strong><small>Open plans past recorded due date</small></article>
+       <article className="metric"><span>DUE IN 7 DAYS</span><strong>{oversight.summary.dueSoon}</strong><small>Upcoming recorded due dates</small></article>
+      </div>
+      <p className="security-note">Evaluated {new Date(oversight.asOf).toLocaleString()}. Overdue detail is limited to the 50 oldest open plans; counts include all tenant records.</p>
+      {oversight.overdueItems.length > 0 && <div className="data-list"><h3>Oldest overdue remediation plans</h3>{oversight.overdueItems.slice(0,5).map(item=><article className="dispatch-card" key={item._id}><strong>{item.title}</strong><small>{item.remediationNumber} · {item.overdueDays} whole days overdue · {item.status.replaceAll("_"," ")}</small></article>)}</div>}
+     </>}
    </div>
   </div>
   <div className="panel-heading" style={{marginTop:24}}><div><p className="eyebrow">TENANT-SCOPED REGISTER</p><h2>Remediation plans</h2></div><span>{items.length} records</span></div>
